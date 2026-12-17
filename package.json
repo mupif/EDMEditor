@@ -6,6 +6,7 @@
   "license": "LGPL-3.0",
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:browser": "node tests/browser/smoke.mjs"
   }
 }

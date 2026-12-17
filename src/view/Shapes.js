@@ -4,8 +4,9 @@
  * ``edm.Type`` is a box with a header (type name) and one row per attribute (see ``describe.js``); its markup is
  * built per instance, one ``rowBg<i>``/``rowText<i>`` pair per row, so that a click can tell the row from the
  * ``joint-selector`` attribute of the clicked SVG element. Ports: one ``out`` port per link row, at the right end
- * of the row (the source of the edge, and the handle to re-target the link), and the ``head`` port at the left of
- * the header (the target of edges; links can be dropped onto it).
+ * of the row (the source of the edge, and the handle to re-target the link), the ``add`` port (a "+" at the right
+ * of the header, the handle to add a link) and the ``head`` port at the left of the header (the target of edges;
+ * links can be dropped onto it).
  *
  * ``edm.Link`` is the edge from a link row to the linked type: an arrow for a single entity, a crow's foot for a
  * list of entities (as the ``schema/graphviz`` output of MuPIF DB).
@@ -20,7 +21,7 @@ export const FONT_FAMILY = 'Helvetica, Arial, sans-serif';
 /** Colors of the canvas. */
 export const COLORS = {
     paper: '#f7f8fa', grid: '#c9ced6', body: '#ffffff', stroke: '#8c959f', header: '#8fd3f4', text: '#1f2328',
-    muted: '#57606a', link: '#555555', linkRow: '#0b5394', selected: '#e36209', selectedRow: '#fff1e5',
+    muted: '#57606a', link: '#555555', linkRow: '#0b5394', addLink: '#1a7f37', selected: '#e36209', selectedRow: '#fff1e5',
     error: '#cf222e', errorRow: '#ffebe9',
 };
 
@@ -51,6 +52,18 @@ export function defineShapes(){
                     position: {name: 'absolute'},
                     markup: [{tagName: 'circle', selector: 'portBody'}],
                     attrs: {portBody: {r: BOX.PORT_R, magnet: true, fill: COLORS.linkRow, stroke: '#ffffff', strokeWidth: 1.5, cursor: 'crosshair'}},
+                },
+                // the "+" at the right of the header: dragging from it onto a type adds a link to it
+                add: {
+                    position: {name: 'absolute'},
+                    markup: [{tagName: 'circle', selector: 'portBody'}, {tagName: 'text', selector: 'portLabel'},
+                        {tagName: 'title', selector: 'portTitle'}],
+                    attrs: {
+                        portBody: {r: 7, magnet: true, fill: COLORS.addLink, stroke: '#ffffff', strokeWidth: 1.5, cursor: 'crosshair'},
+                        portLabel: {text: '+', fill: '#ffffff', fontSize: 12, fontWeight: 'bold', fontFamily: FONT_FAMILY,
+                            textAnchor: 'middle', textVerticalAnchor: 'middle', pointerEvents: 'none'},
+                        portTitle: {text: 'Drag onto an entity type to add a link to it'},
+                    },
                 },
                 head: {
                     position: {name: 'absolute'},
@@ -130,7 +143,8 @@ export function createTypeCell(type, rows, position, size, marks = {}){
             fontFamily: FONT_FAMILY, fill: errorAttributes.has(row.name) ? COLORS.error : (row.link ? COLORS.linkRow : COLORS.text),
             pointerEvents: 'none'};
     });
-    const ports = [{id: 'head', group: 'head', args: {x: 0, y: BOX.HEADER_H / 2}}];
+    const ports = [{id: 'head', group: 'head', args: {x: 0, y: BOX.HEADER_H / 2}},
+        {id: 'add', group: 'add', args: {x: size.w, y: BOX.HEADER_H / 2}}];
     rows.forEach((row, i) => {
         if(row.link !== null) ports.push({id: linkPortId(row.name), group: 'out', args: {x: size.w, y: rowCenter(i)}});
     });

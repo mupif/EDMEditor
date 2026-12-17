@@ -15,8 +15,11 @@
  * - dropping a dragged box stores its position (``EdmEditor.setPosition``, an undo step);
  * - the zoom, pan and fit are in ``ZoomPan.js``.
  *
- * Other interactions (creating links by dragging, context menus) are added by the editing layer through the
- * ``paper`` and the hooks of this class.
+ * - dragging from the "+" of a type, or from the dot of a link row, onto a type (its header port or its body;
+ *   available targets are highlighted) calls the ``onLinkDrop`` hook (add a link, or change the target);
+ * - right clicks call the ``onContextMenu`` hook.
+ *
+ * What the hooks do (actions, menus) is set up by the application (``main.js``).
  */
 import {describeType, measureType} from './describe.js';
 import {defineShapes, createTypeCell, createLinkCell, measureText, COLORS} from './Shapes.js';
@@ -42,13 +45,25 @@ export class CanvasView{
             drawGrid: {name: 'dot', args: {color: COLORS.grid}},
             background: {color: COLORS.paper},
             async: false,
-            interactive: {elementMove: true, linkMove: false, labelMove: false, addLinkFromMagnet: false},
+            interactive: {elementMove: true, linkMove: false, labelMove: false, addLinkFromMagnet: true},
             defaultConnectionPoint: {name: 'boundary', args: {offset: 1}},
+            // links are drawn from the "+" of a type (new link) or the dot of a link row (new target) onto a type
+            defaultLink: () => new joint.shapes.edm.Link({attrs: {line: {stroke: COLORS.addLink, strokeDasharray: '5 3'}}}),
+            // the port group is an attribute of the port's root element, which may be an ancestor of the magnet
+            validateMagnet: (view, magnet) => ['add', 'out'].includes(view.findAttribute('port-group', magnet)),
+            validateConnection: (sourceView, sourceMagnet, targetView, targetMagnet) =>
+                targetView?.model?.isElement() === true && (!targetMagnet || targetView.findAttribute('port-group', targetMagnet) === 'head'),
             linkPinning: false,
+            markAvailable: true,
+            snapLinks: {radius: 30},
         });
         this.zoom = new CanvasZoomPan(this.paper);
-        /** Hook: called with (type, row index or null, event) on a right click of a box; null type for the blank canvas. */
+        /** Hook: called with (type, attribute or null, event) on a right click of a box or an edge; null type for the
+         * blank canvas. */
         this.onContextMenu = null;
+        /** Hook: called with (type, attribute or null, target type) when a link is dragged from a type's "+"
+         * (attribute null: a new link) or from a link row (its new target) and dropped onto a type. */
+        this.onLinkDrop = null;
 
         this.paper.on('element:pointerclick', (view, evt) => this.onElementClick(view, evt));
         this.paper.on('link:pointerclick', view => this.editor.select({type: view.model.get('edmType'), attribute: view.model.get('edmAttribute')}));
@@ -63,6 +78,7 @@ export class CanvasView{
             const type = view.model.get('edmType');
             this.onContextMenu?.(type, view.model.get('edmAttribute'), evt);
         });
+        this.paper.on('link:connect', view => this.onConnect(view.model));
         this.paper.on('blank:contextmenu', evt => {
             evt.preventDefault();
             this.onContextMenu?.(null, null, evt);
@@ -148,6 +164,30 @@ export class CanvasView{
     onElementDrop(view){
         const p = view.model.position();
         this.editor.setPosition(view.model.get('edmType'), {x: p.x, y: p.y});
+    }
+
+    /**
+     * A link was dragged onto a type: report it (the temporary link is removed by the re-render).
+     *
+     * @param {joint.dia.Link} link
+     */
+    onConnect(link){
+        const source = link.source(), target = link.target();
+        const sourceCell = this.graph.getCell(source.id), targetCell = this.graph.getCell(target.id);
+        link.remove();
+        if(!sourceCell || !targetCell) return;
+        const attribute = source.port?.startsWith('link:') ? source.port.slice('link:'.length) : null;
+        this.onLinkDrop?.(sourceCell.get('edmType'), attribute, targetCell.get('edmType'));
+    }
+
+    /**
+     * The canvas point of a pointer event (e.g. where to place a type added from the context menu).
+     *
+     * @param {MouseEvent} evt
+     * @returns {{x: number, y: number}}
+     */
+    localPoint(evt){
+        return this.paper.clientToLocalPoint(evt.clientX, evt.clientY);
     }
 
     /** Re-arrange all types (View › Arrange) and show them. */

@@ -29,6 +29,10 @@ python3 -m http.server 8000
   (graph layout);
 - `examples/` — example schemas;
 - `tests/` — unit tests (`tests/*.test.js`): `npm test` (or `node --test`), Node 20 or newer, no dependencies.
+- `tests/browser/smoke.mjs` — a browser test with real mouse and keyboard input (adding and re-targeting links
+  by dragging, the inspector, context menus, Delete, undo): `CHROME=/path/to/chrome npm run test:browser`, with
+  any Chromium-based browser (e.g. `chrome-headless-shell`) and Node 22 or newer; `SCREENSHOT_DIR=dir` saves
+  screenshots of the steps.
 
 ## License
 

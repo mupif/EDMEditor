@@ -8,6 +8,10 @@
 import {EdmEditor} from './EdmEditor.js';
 import {Schema} from './model/Schema.js';
 import {CanvasView} from './view/CanvasView.js';
+import {Inspector} from './view/Inspector.js';
+import {openContextMenu} from './view/ContextMenu.js';
+import {canvasMenuItems} from './view/canvasMenus.js';
+import * as actions from './actions.js';
 
 /**
  * Show a short message at the bottom of the window.
@@ -60,16 +64,37 @@ function updateDocName(editor){
 async function main(){
     const editor = new EdmEditor({dagre: globalThis.dagre});
     const canvas = new CanvasView(editor, document.getElementById('canvas'));
+    const confirm = message => window.confirm(message);
+    new Inspector(editor, document.getElementById('sidebar'), {confirm});
     createToolbar(editor, canvas);
+    const report = err => showStatus(err.message, {error: true});
+    canvas.onLinkDrop = (type, attribute, target) => {
+        try{
+            if(attribute === null) actions.addLink(editor, type, target);
+            else{
+                actions.setLinkTarget(editor, type, attribute, target);
+                editor.select({type, attribute});
+            }
+        }catch(err){ report(err); }
+    };
+    canvas.onContextMenu = (type, attribute, evt) =>
+        openContextMenu(canvasMenuItems(editor, type, attribute, canvas.localPoint(evt), confirm), evt.clientX, evt.clientY, report);
     for(const evt of ['change', 'source']) editor.on(evt, () => updateDocName(editor));
     document.addEventListener('keydown', evt => {
-        if(!(evt.ctrlKey || evt.metaKey) || evt.target.closest('input, textarea, select')) return;
+        if(evt.target.closest('input, textarea, select')) return;
+        if((evt.key === 'Delete' || evt.key === 'Backspace') && editor.selection){
+            evt.preventDefault();
+            actions.deleteItem(editor, editor.selection.type, editor.selection.attribute, confirm);
+            return;
+        }
+        if(!(evt.ctrlKey || evt.metaKey)) return;
         const key = evt.key.toLowerCase();
         if(key === 'z' && !evt.shiftKey){ evt.preventDefault(); editor.undo(); }
         else if(key === 'y' || (key === 'z' && evt.shiftKey)){ evt.preventDefault(); editor.redo(); }
     });
-    // for debugging in the browser console
+    // for debugging in the browser console and for the browser test (tests/browser/smoke.mjs)
     globalThis.edmEditor = editor;
+    globalThis.edmCanvas = canvas;
 
     const file = new URLSearchParams(location.search).get('file');
     if(file){
