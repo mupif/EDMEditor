@@ -1,0 +1,33 @@
+{
+  "Bridge": {
+    "name":     { "dtype": "str" },
+    "segments": { "link": "Segment", "shape": [-1] }
+  },
+  "Segment": {
+    "position":     { "unit": "m" },
+    "length":       { "unit": "m" },
+    "crossSection": { "link": "CrossSection" },
+    "material":     { "link": "Material" }
+  },
+  "CrossSection": {
+    "width": { "unit": "m" },
+    "area": { "unit": "m2" },
+    "Iy":   { "unit": "m4" },
+    "Iz":   { "unit": "m4" }
+  },
+  "Material": {
+    "youngModulus":     { "unit": "GPa" },
+    "poissonRatio":     { },
+    "volumetricWeight": { "unit": "kg/m3" }
+  },
+  "BridgeState": {
+    "bridge":        { "link": "Bridge" },
+    "segmentStates": { "link": "SegmentState", "shape": [-1] },
+    "age":           { "unit": "day" },
+    "displacement":  { "dtype": "object" }
+  },
+  "SegmentState": {
+    "segment":           { "link": "Segment" },
+    "midspanDeflection": { "unit": "m" }
+  }
+}

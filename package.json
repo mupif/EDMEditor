@@ -1,0 +1,11 @@
+{
+  "name": "mupif-edm-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Graphical editor of MuPIF DB Entity Data Model (EDM) schemas (static web app). This manifest only declares the module type and the test command; there are no dependencies.",
+  "license": "LGPL-3.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}
