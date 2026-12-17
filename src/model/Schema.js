@@ -15,6 +15,8 @@
  * - ``Schema.toJSON`` writes the minimal form (keys with default values and the automatic ``meta`` left out), with
  *   the keys of every attribute in the order they were read; ``formatSchemaJSON`` lays it out with one attribute
  *   per line, as hand-written schemas are.
+ * - the editing operations (add, rename, delete and move types and attributes) keep the order; renaming a type
+ *   renames the links to it, deleting a type other types link to needs their links to be deleted as well.
  *
  * Keys of an attribute unknown to MuPIF DB (e.g. ``externalize`` in older schemas) are kept in ``extra`` and
  * written back; MuPIF DB ignores them. The semantic checks (names, dtypes, links, ...) are in ``validate.js``;
@@ -44,6 +46,26 @@ export class SchemaFormatError extends Error {
         this.name = 'SchemaFormatError';
         this.where = where;
     }
+}
+
+/** An editing operation which cannot be done (empty or duplicate name, deleting a type other types link to). */
+export class SchemaEditError extends Error {
+    /** @param {string} message - what prevents the operation */
+    constructor(message){
+        super(message);
+        this.name = 'SchemaEditError';
+    }
+}
+
+/**
+ * @param {string} name - proposed name
+ * @param {Map} existing - names in use
+ * @param {string} what - 'entity type' or 'attribute'
+ * @throws {SchemaEditError} if the name is empty or in use
+ */
+function checkNewName(name, existing, what){
+    if(typeof name !== 'string' || name === '') throw new SchemaEditError(`The ${what} needs a name.`);
+    if(existing.has(name)) throw new SchemaEditError(`There is already an ${what} ${name}.`);
 }
 
 /** @param {*} x @returns {boolean} whether x is a plain object (not null, not an array) */
@@ -184,6 +206,183 @@ export class Schema{
     /** @returns {Schema} an independent copy */
     clone(){
         return Schema.fromJSON(this.toJSON());
+    }
+
+    // --- editing operations ---------------------------------------------------------------------------------
+    // They keep the order of types and attributes, refuse empty and duplicate names (SchemaEditError) and leave
+    // everything else to the validation (e.g. names which are not identifiers are allowed, but reported).
+
+    /**
+     * Links pointing to an entity type.
+     *
+     * @param {string} type - entity type name
+     * @returns {{type: string, attribute: string}[]} the link attributes (of any type, the type itself included)
+     */
+    incomingLinks(type){
+        const links = [];
+        for(const [t, attrs] of this.types)
+            for(const [name, attr] of attrs)
+                if(attr.link === type) links.push({type: t, attribute: name});
+        return links;
+    }
+
+    /**
+     * Add an entity type without attributes.
+     *
+     * @param {string} name
+     * @param {number} [index] - position among the types (default: last)
+     * @throws {SchemaEditError} for an empty or existing name
+     */
+    addType(name, index = this.types.size){
+        checkNewName(name, this.types, 'entity type');
+        const entries = [...this.types];
+        entries.splice(index, 0, [name, new Map()]);
+        this.types = new Map(entries);
+    }
+
+    /**
+     * Rename an entity type (keeping its position); links pointing to it are renamed too.
+     *
+     * @param {string} oldName
+     * @param {string} newName
+     * @throws {SchemaEditError} for an empty or existing new name
+     */
+    renameType(oldName, newName){
+        this.attributes(oldName);
+        if(newName === oldName) return;
+        checkNewName(newName, this.types, 'entity type');
+        this.types = new Map([...this.types].map(([t, a]) => [t === oldName ? newName : t, a]));
+        for(const attrs of this.types.values())
+            for(const attr of attrs.values())
+                if(attr.link === oldName) attr.link = newName;
+    }
+
+    /**
+     * Delete an entity type.
+     *
+     * @param {string} name
+     * @param {Object} [options]
+     * @param {boolean} [options.removeIncomingLinks=false] - also delete the link attributes of other types
+     *     pointing to it; without it, such links make the deletion fail
+     * @returns {{type: string, attribute: string}[]} the link attributes deleted with it
+     * @throws {SchemaEditError} if other types link to it and removeIncomingLinks is false
+     */
+    deleteType(name, {removeIncomingLinks = false} = {}){
+        this.attributes(name);
+        const incoming = this.incomingLinks(name).filter(l => l.type !== name);
+        if(incoming.length > 0 && !removeIncomingLinks)
+            throw new SchemaEditError(`${name} is linked from ${incoming.map(l => `${l.type}.${l.attribute}`).join(', ')}.`);
+        for(const l of incoming) this.types.get(l.type).delete(l.attribute);
+        this.types.delete(name);
+        return incoming;
+    }
+
+    /**
+     * Move an entity type to another position.
+     *
+     * @param {string} name
+     * @param {number} index - new position
+     */
+    moveType(name, index){
+        this.attributes(name);
+        const entries = [...this.types].filter(([t]) => t !== name);
+        entries.splice(index, 0, [name, this.types.get(name)]);
+        this.types = new Map(entries);
+    }
+
+    /**
+     * Add an attribute to an entity type.
+     *
+     * @param {string} type
+     * @param {string} name
+     * @param {Attribute} [attr] - default: a float value
+     * @param {number} [index] - position among the attributes (default: last)
+     * @throws {SchemaEditError} for an empty or existing name
+     */
+    addAttribute(type, name, attr = new Attribute(), index){
+        const attrs = this.attributes(type);
+        checkNewName(name, attrs, 'attribute');
+        const entries = [...attrs];
+        entries.splice(index ?? entries.length, 0, [name, attr]);
+        this.types.set(type, new Map(entries));
+    }
+
+    /**
+     * Rename an attribute (keeping its position).
+     *
+     * @param {string} type
+     * @param {string} oldName
+     * @param {string} newName
+     * @throws {SchemaEditError} for an empty or existing new name
+     */
+    renameAttribute(type, oldName, newName){
+        const attrs = this.attributes(type);
+        this.attribute(type, oldName);
+        if(newName === oldName) return;
+        checkNewName(newName, attrs, 'attribute');
+        this.types.set(type, new Map([...attrs].map(([n, a]) => [n === oldName ? newName : n, a])));
+    }
+
+    /**
+     * @param {string} type
+     * @param {string} name
+     * @returns {Attribute}
+     * @throws {Error} if there is no such attribute
+     */
+    attribute(type, name){
+        const attr = this.attributes(type).get(name);
+        if(!attr) throw new Error(`No attribute ${type}.${name}.`);
+        return attr;
+    }
+
+    /**
+     * Replace the definition of an attribute.
+     *
+     * @param {string} type
+     * @param {string} name
+     * @param {Attribute} attr
+     */
+    setAttribute(type, name, attr){
+        this.attribute(type, name);
+        this.attributes(type).set(name, attr);
+    }
+
+    /**
+     * Delete an attribute.
+     *
+     * @param {string} type
+     * @param {string} name
+     */
+    deleteAttribute(type, name){
+        this.attribute(type, name);
+        this.attributes(type).delete(name);
+    }
+
+    /**
+     * Move an attribute to another position within its type.
+     *
+     * @param {string} type
+     * @param {string} name
+     * @param {number} index - new position
+     */
+    moveAttribute(type, name, index){
+        const attr = this.attribute(type, name);
+        const entries = [...this.attributes(type)].filter(([n]) => n !== name);
+        entries.splice(index, 0, [name, attr]);
+        this.types.set(type, new Map(entries));
+    }
+
+    /**
+     * A name for a new type or attribute: *base*, or *base* with the first free number appended.
+     *
+     * @param {string} base - e.g. 'NewType'
+     * @param {?string} [type] - entity type for an attribute name; null for a type name
+     * @returns {string}
+     */
+    freeName(base, type = null){
+        const taken = type === null ? this.types : this.attributes(type);
+        if(!taken.has(base)) return base;
+        for(let i = 2; ; i++) if(!taken.has(`${base}${i}`)) return `${base}${i}`;
     }
 
     /**
