@@ -48,3 +48,12 @@ test('the oldest steps are dropped beyond the limit; changes are signalled', () 
     h.reset();
     assert.equal(h.canUndo(), false);
 });
+
+test('amend updates the current step without adding one', () => {
+    const {doc, h} = setup();
+    doc.value = 1; h.record();
+    doc.value = 2; h.amend();
+    assert.equal(h.states.length, 2);
+    doc.value = 3; h.record();
+    h.undo(); assert.equal(doc.value, 2);
+});

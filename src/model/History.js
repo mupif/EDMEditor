@@ -52,6 +52,15 @@ export class History{
         return true;
     }
 
+    /**
+     * Update the current step to the current document without adding a step: for changes which complete the
+     * last edit rather than being edits of their own (e.g. the automatic placement of a type added by it).
+     */
+    amend(){
+        if(this.index < 0) return this.reset();
+        this.states[this.index] = this.capture();
+    }
+
     /** @returns {boolean} whether there is a step to undo */
     canUndo(){
         return this.index > 0;

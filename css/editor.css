@@ -1,0 +1,112 @@
+/* Layout and look of the EDM editor (application shell; the canvas colors are in src/view/Shapes.js). */
+
+:root {
+    --bg: #ffffff;
+    --bg-muted: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --muted: #57606a;
+    --accent: #0969da;
+    --danger: #cf222e;
+    --warning: #9a6700;
+    --font: Helvetica, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    height: 100%;
+    font-family: var(--font);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+}
+
+/* top bar */
+#topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 40px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-muted);
+    flex: none;
+}
+#topbar .app-name { font-weight: bold; }
+#topbar .spacer { flex: 1; }
+#doc-name { color: var(--muted); }
+#doc-name.dirty::after { content: " •"; color: var(--warning); }
+
+button, .button {
+    font: inherit;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+}
+button:hover:not(:disabled) { background: #eef1f4; }
+button:disabled { color: #8c959f; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+button.danger { color: var(--danger); }
+#toolbar { display: flex; gap: 6px; }
+
+/* workspace: canvas and sidebar */
+#workspace {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+}
+#canvas-area {
+    flex: 1;
+    position: relative;
+    min-width: 0;
+}
+#canvas {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+#canvas.panning, #canvas .panning { cursor: grabbing; }
+#empty-hint {
+    position: absolute;
+    top: 40%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: var(--muted);
+    pointer-events: none;
+}
+#sidebar {
+    width: 340px;
+    flex: none;
+    border-left: 1px solid var(--border);
+    overflow: auto;
+    background: var(--bg);
+}
+
+/* status line (messages and errors) */
+#status {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    max-width: 70%;
+    padding: 6px 14px;
+    border-radius: 6px;
+    background: #24292f;
+    color: #ffffff;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+}
+#status.visible { opacity: 0.92; }
+#status.error { background: var(--danger); }
