@@ -87,6 +87,11 @@ it in the [EDM Visualizer](https://github.com/mupif/EDMVisualizer). With nothing
 schema* lists stored attributes the schema does not have (those entities cannot be read), collections without a
 type and large entities, and marks the types concerned on the canvas.
 
+The canvas shows what you inspect: after *Check data against schema* or *Count*, every type has a **badge** with its
+number of stored entities; the type of the entity open in the Data tab is **outlined** (dashed), and the outline
+follows the links you open. Clicking the box of another type shows that type in the Data tab. The entities
+themselves are not drawn on the canvas, which stays the schema.
+
 ![An entity in the data inspection](docs/screenshots/data-entity.png)
 
 ![The data check: a type storing an attribute the schema does not have](docs/screenshots/data-check.png)

@@ -21,8 +21,8 @@
  *
  * What the hooks do (actions, menus) is set up by the application (``main.js``).
  */
-import {describeType, measureType} from './describe.js';
-import {defineShapes, createTypeCell, createLinkCell, measureText, COLORS, setCanvasTheme} from './Shapes.js';
+import {describeType, measureType, BOX} from './describe.js';
+import {defineShapes, createTypeCell, createLinkCell, measureText, COLORS, setCanvasTheme, badgeWidth, BADGE} from './Shapes.js';
 import {CanvasZoomPan} from './ZoomPan.js';
 import {CanvasMinimap} from './Minimap.js';
 import {validateSchema} from '../model/validate.js';
@@ -68,6 +68,10 @@ export class CanvasView{
         this.onLinkDrop = null;
         /** Problems of the stored data per type (from the data check), marked on the boxes. @type {Map<string, string>} */
         this.dataMarks = new Map();
+        /** Stored entities per type (from the data check or a count), shown as badges. @type {Map<string, number>} */
+        this.dataCounts = new Map();
+        /** Type of the entity open in the data inspection (outlined), or null. @type {?string} */
+        this.inspectedType = null;
 
         this.paper.on('element:pointerclick', (view, evt) => this.onElementClick(view, evt));
         this.paper.on('link:pointerclick', view => this.editor.select({type: view.model.get('edmType'), attribute: view.model.get('edmAttribute')}));
@@ -102,7 +106,14 @@ export class CanvasView{
         for(const type of this.editor.schema.typeNames()){
             const r = describeType(this.editor.schema, type);
             rows.set(type, r);
-            sizes.set(type, measureType(type, r, measureText));
+            const size = measureType(type, r, measureText);
+            // room for the count badge right of the type name
+            const count = this.dataCounts.get(type);
+            if(count !== undefined){
+                const need = BOX.PAD + measureText(type + ' ⚠', BOX.TITLE_FONT, true) + 8 + badgeWidth(count) + BADGE.RIGHT;
+                size.w = Math.max(size.w, Math.ceil(need / BOX.GRID) * BOX.GRID);
+            }
+            sizes.set(type, size);
         }
         return {rows, sizes};
     }
@@ -134,6 +145,8 @@ export class CanvasView{
                 selected, selectedAttribute: selected ? selection.attribute : null,
                 errorAttributes: errorAttributes.get(type) ?? new Set(), error: errorTypes.has(type),
                 dataWarning: this.dataMarks.get(type) ?? null,
+                count: this.dataCounts.get(type) ?? null,
+                inspected: this.inspectedType === type,
             }));
         }
         for(const type of schema.typeNames())
@@ -196,16 +209,30 @@ export class CanvasView{
     }
 
     /**
-     * Mark the types whose stored data do not match the schema (result of the data check), or clear the marks.
+     * Show what the stored data are (result of the data check or a count): the number of entities of every type
+     * as a badge, and the types whose stored data do not match the schema; or clear both.
      *
      * @param {?{types: Object}} usage - answer of ``schema/usage``; null to clear
      */
     setDataMarks(usage){
         this.dataMarks = new Map();
+        this.dataCounts = new Map();
         for(const [type, u] of Object.entries(usage?.types ?? {})){
+            this.dataCounts.set(type, u.entities);
             const unknown = Object.keys(u.unknownAttributes ?? {});
             if(unknown.length > 0) this.dataMarks.set(type, `stored attributes not in the schema: ${unknown.join(', ')}`);
         }
+        this.render();
+    }
+
+    /**
+     * Outline the type of the entity open in the data inspection.
+     *
+     * @param {?string} type - null for none
+     */
+    setInspected(type){
+        if(type === this.inspectedType) return;
+        this.inspectedType = type;
         this.render();
     }
 

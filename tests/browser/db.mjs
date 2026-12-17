@@ -80,12 +80,16 @@ try{
     assert.deepEqual(apiRequests(page, API_URL).map(r => r.split(' ')[0]).filter(m => m !== 'GET' && m !== 'POST'), []);
     await page.click('#data-pane .data-table .entity-chip');
     await page.until(`document.querySelector('#data-pane h3')?.textContent.startsWith('BeamState')`);
+    const outlined = type => page.eval(`edmCanvas.inspectedType === ${JSON.stringify(type)} &&
+        edmCanvas.graph.getCell('type:${type}').attr('inspectOutline/display') !== 'none'`);
+    assert.ok(await outlined('BeamState'), 'the type of the open entity is outlined');
     const stateRows = await page.eval(`Object.fromEntries([...document.querySelectorAll('#data-pane .data-table.entity tr')].map(tr => [tr.cells[0].textContent, tr.cells[1].textContent]))`);
     assert.match(stateRows.beam, /^Beam …/);
     assert.match(stateRows.csState, /CrossSectionState …/);
     assert.equal(stateRows.npointz, '—');
     await page.click('#data-pane .data-table.entity tr:first-child .entity-chip');
     await page.until(`document.querySelector('#data-pane h3')?.textContent.startsWith('Beam ')`);
+    assert.ok(await outlined('Beam'), 'following a link moves the outline');
     const lengthText = await page.eval(`[...document.querySelectorAll('#data-pane .data-table.entity tr')].find(tr => tr.cells[0].textContent === 'length').cells[1].textContent`);
     assert.equal(lengthText, '2.5 m');
     await page.shot('data-entity');
@@ -97,6 +101,12 @@ try{
     await clickButton(page, '#data-pane', '‹ Back to the list');
     await clickButton(page, '#data-pane', 'Find');
     await page.until(`document.querySelector('#data-pane .insp-sub:last-of-type')?.textContent === '1 found' || [...document.querySelectorAll('#data-pane .insp-sub')].some(p => p.textContent === '1 found')`);
+    // with an entity open, clicking the box of another type shows that type
+    await page.click('#data-pane .data-chips .entity-chip');
+    await page.until(`edmCanvas.inspectedType === 'BeamState'`);
+    await page.click(`${box('CrossSection')} [joint-selector="title"]`);
+    await page.until(`document.querySelector('#data-pane h3')?.textContent === 'Entities of CrossSection'`);
+    assert.equal(await page.eval('edmCanvas.inspectedType'), null);
     console.log('ok - listing entities, opening one, following a link, a path and a find');
 
     // the data check marks the type storing an attribute the schema does not have
@@ -106,6 +116,9 @@ try{
     await clickButton(page, '#data-pane', 'Check data against schema');
     await page.until(`[...document.querySelectorAll('#data-pane .insp-problems li')].some(li => li.textContent.includes('CTScan') && li.textContent.includes('stray'))`);
     assert.equal(await page.eval(`edmCanvas.graph.getCell('type:CTScan').attr('title/text')`), 'CTScan ⚠');
+    // the stored entities of every type as badges
+    const badge = type => page.eval(`edmCanvas.graph.getCell('type:${type}').attr('countText/text') ?? null`);
+    assert.deepEqual([await badge('BeamState'), await badge('CrossSectionState'), await badge('CTScan'), await badge('MaterialRecord')], ['1', '1', '1', '0']);
     await page.shot('data-check');
     await page.click('.sidebar-tabs button[data-tab=schema]');
     console.log('ok - the data check reports and marks stored attributes not in the schema');

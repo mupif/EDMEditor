@@ -24,16 +24,26 @@ export class DataPanel{
      * @param {Object} options
      * @param {function(): ?import('../api/DataReader.js').DataReader} options.reader - the reader of the opened
      *     database (null if the schema is not from a database or not logged in)
-     * @param {function(?Object): void} options.onUsage - called with the result of the data check (null: cleared),
-     *     to mark the canvas
+     * @param {function(?Object): void} options.onUsage - called with the usage of the stored data (data check or
+     *     count; null: cleared), to show the counts and problems on the canvas
+     * @param {function(?string): void} [options.onInspect] - called with the type of the entity shown (null: none),
+     *     to outline it on the canvas
      */
-    constructor(editor, el, {reader, onUsage}){
+    constructor(editor, el, {reader, onUsage, onInspect = null}){
         this.editor = editor;
         this.el = el;
         this.getReader = reader;
         this.onUsage = onUsage;
+        this.onInspect = onInspect;
+        /** Type reported to onInspect last. @type {?string} */
+        this.inspected = null;
         this.reset();
-        editor.on('selection', () => this.render());
+        editor.on('selection', () => {
+            // selecting another type (e.g. clicking its box) leaves the entity shown and shows that type
+            const top = this.stack.at(-1);
+            if(top && this.editor.selection?.type !== top.type) this.stack = [];
+            this.render();
+        });
         editor.on('source', () => { this.reset(); this.render(); });
         this.render();
     }
@@ -73,6 +83,11 @@ export class DataPanel{
     // --- rendering -------------------------------------------------------------------------------------------
 
     render(){
+        const top = this.stack.at(-1)?.type ?? null;
+        if(top !== this.inspected){
+            this.inspected = top;
+            this.onInspect?.(top);
+        }
         this.el.replaceChildren();
         const reader = this.getReader();
         if(!reader){
@@ -169,6 +184,7 @@ export class DataPanel{
         this.button(buttons, 'Count', () => this.run(st, async () => {
             const usage = await reader.usage();
             st.count = usage.types?.[type] ?? null;
+            this.onUsage?.(usage);
         }), {disabled: !!st.busy});
         this.error(s, st.error);
         if(st.count){

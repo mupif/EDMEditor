@@ -39,7 +39,8 @@ export class App{
         this.theme = new ThemeManager(this.canvas);
         const {schemaPane, dataPane} = this.createTabs(document.getElementById('sidebar'));
         this.inspector = new Inspector(editor, schemaPane, {confirm: m => this.confirm(m)});
-        this.dataPanel = new DataPanel(editor, dataPane, {reader: () => this.reader(), onUsage: usage => this.canvas.setDataMarks(usage)});
+        this.dataPanel = new DataPanel(editor, dataPane, {reader: () => this.reader(),
+            onUsage: usage => this.canvas.setDataMarks(usage), onInspect: type => this.canvas.setInspected(type)});
         this.shell = new AppShell(document.getElementById('menus'), this.menus(), id => this.run(id));
         this.createToolbar();
         this.fileInput = Object.assign(document.createElement('input'), {type: 'file', accept: '.json,application/json', hidden: true});

@@ -24,13 +24,13 @@ export const CANVAS_THEMES = {
         paper: '#f7f8fa', grid: '#c9ced6', body: '#ffffff', stroke: '#8c959f', header: '#8fd3f4', headerText: '#1f2328',
         text: '#1f2328', muted: '#57606a', link: '#555555', linkRow: '#0b5394', portStroke: '#ffffff', addLink: '#1a7f37',
         selected: '#e36209', selectedRow: '#fff1e5', error: '#cf222e', errorRow: '#ffebe9', dataWarning: '#ffb3ab',
-        shadow: 0.15,
+        inspected: '#0969da', badge: '#57606a', badgeText: '#ffffff', shadow: 0.15,
     },
     dark: {
         paper: '#0d1117', grid: '#2d333b', body: '#1c2128', stroke: '#545d68', header: '#1f4e6e', headerText: '#e6edf3',
         text: '#e6edf3', muted: '#9aa5b1', link: '#9aa5b1', linkRow: '#79c0ff', portStroke: '#1c2128', addLink: '#2ea043',
         selected: '#f0883e', selectedRow: '#3d2a1a', error: '#f85149', errorRow: '#3c1618', dataWarning: '#8b2c26',
-        shadow: 0.5,
+        inspected: '#58a6ff', badge: '#0d1117', badgeText: '#e6edf3', shadow: 0.5,
     },
 };
 
@@ -103,6 +103,30 @@ export function defineShapes(){
     });
 }
 
+/** Geometry of the count badge in the header (right of it is the "+" port). */
+export const BADGE = {H: 16, RIGHT: 14, FONT: 10};
+
+/**
+ * @param {number} count
+ * @returns {string} the count as shown: ``999``, ``1k``, ``1.2k``, ``35k``, ``1.3M``, ``34M`` (one decimal below 10,
+ *     the next unit from 999.5 on)
+ */
+export function formatCount(count){
+    if(count < 1000) return String(count);
+    for(const [d, unit] of [[1e3, 'k'], [1e6, 'M'], [1e9, 'G']]){
+        const v = count / d;
+        if(v < 999.5 || unit === 'G') return (v < 9.95 ? v.toFixed(1).replace(/\.0$/, '') : String(Math.round(v))) + unit;
+    }
+}
+
+/**
+ * @param {number} count
+ * @returns {number} width of the count badge
+ */
+export function badgeWidth(count){
+    return Math.max(BADGE.H, formatCount(count).length * 6.2 + 10);
+}
+
 /** @type {?CanvasRenderingContext2D} */
 let measureContext = null;
 
@@ -143,11 +167,15 @@ export function linkPortId(attribute){
  * @param {Set<string>} [marks.errorAttributes] - rows with errors (red)
  * @param {boolean} [marks.error] - whether the type itself has an error
  * @param {?string} [marks.dataWarning] - problem of the stored data of the type (data check): red header with ⚠
+ * @param {?number} [marks.count] - number of stored entities (data check or count): a badge in the header
+ * @param {boolean} [marks.inspected] - an entity of this type is open in the data inspection: dashed outline
  * @returns {joint.dia.Element}
  */
 export function createTypeCell(type, rows, position, size, marks = {}){
-    const {selectedAttribute = null, selected = false, errorAttributes = new Set(), error = false, dataWarning = null} = marks;
+    const {selectedAttribute = null, selected = false, errorAttributes = new Set(), error = false, dataWarning = null,
+        count = null, inspected = false} = marks;
     const markup = [
+        {tagName: 'rect', selector: 'inspectOutline'},
         {tagName: 'rect', selector: 'body'},
         {tagName: 'rect', selector: 'header'},
         {tagName: 'rect', selector: 'headerBase'},
@@ -162,7 +190,20 @@ export function createTypeCell(type, rows, position, size, marks = {}){
         header: {fill: headerFill},
         headerBase: {fill: headerFill},
         title: {text: dataWarning ? `${type} ⚠` : type, fill: COLORS.headerText},
+        // outline around the box of the type of the entity open in the data inspection
+        inspectOutline: {x: -5, y: -5, width: size.w + 10, height: size.h + 10, rx: 9, ry: 9, fill: 'none',
+            stroke: COLORS.inspected, strokeWidth: 2.5, strokeDasharray: '6 3', display: inspected ? null : 'none', pointerEvents: 'none'},
     };
+    if(count !== null){
+        const w = badgeWidth(count);
+        markup.push({tagName: 'rect', selector: 'countBody', children: [{tagName: 'title', selector: 'countTitle'}]},
+            {tagName: 'text', selector: 'countText'});
+        attrs.countBody = {x: size.w - BADGE.RIGHT - w, y: (BOX.HEADER_H - BADGE.H) / 2, width: w, height: BADGE.H, rx: BADGE.H / 2,
+            ry: BADGE.H / 2, fill: COLORS.badge};
+        attrs.countTitle = {text: `${count} stored ${count === 1 ? 'entity' : 'entities'}`};
+        attrs.countText = {x: size.w - BADGE.RIGHT - w / 2, y: BOX.HEADER_H / 2, text: formatCount(count), textAnchor: 'middle',
+            textVerticalAnchor: 'middle', fontSize: BADGE.FONT, fontFamily: FONT_FAMILY, fill: COLORS.badgeText, pointerEvents: 'none'};
+    }
     rows.forEach((row, i) => {
         markup.push({tagName: 'rect', selector: `rowBg${i}`}, {tagName: 'text', selector: `rowText${i}`});
         const fill = row.name === selectedAttribute ? COLORS.selectedRow : (errorAttributes.has(row.name) ? COLORS.errorRow : 'transparent');
