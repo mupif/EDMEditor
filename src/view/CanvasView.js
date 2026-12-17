@@ -64,6 +64,8 @@ export class CanvasView{
         /** Hook: called with (type, attribute or null, target type) when a link is dragged from a type's "+"
          * (attribute null: a new link) or from a link row (its new target) and dropped onto a type. */
         this.onLinkDrop = null;
+        /** Problems of the stored data per type (from the data check), marked on the boxes. @type {Map<string, string>} */
+        this.dataMarks = new Map();
 
         this.paper.on('element:pointerclick', (view, evt) => this.onElementClick(view, evt));
         this.paper.on('link:pointerclick', view => this.editor.select({type: view.model.get('edmType'), attribute: view.model.get('edmAttribute')}));
@@ -129,6 +131,7 @@ export class CanvasView{
             cells.push(createTypeCell(type, rows.get(type), positions.get(type), sizes.get(type), {
                 selected, selectedAttribute: selected ? selection.attribute : null,
                 errorAttributes: errorAttributes.get(type) ?? new Set(), error: errorTypes.has(type),
+                dataWarning: this.dataMarks.get(type) ?? null,
             }));
         }
         for(const type of schema.typeNames())
@@ -188,6 +191,20 @@ export class CanvasView{
      */
     localPoint(evt){
         return this.paper.clientToLocalPoint(evt.clientX, evt.clientY);
+    }
+
+    /**
+     * Mark the types whose stored data do not match the schema (result of the data check), or clear the marks.
+     *
+     * @param {?{types: Object}} usage - answer of ``schema/usage``; null to clear
+     */
+    setDataMarks(usage){
+        this.dataMarks = new Map();
+        for(const [type, u] of Object.entries(usage?.types ?? {})){
+            const unknown = Object.keys(u.unknownAttributes ?? {});
+            if(unknown.length > 0) this.dataMarks.set(type, `stored attributes not in the schema: ${unknown.join(', ')}`);
+        }
+        this.render();
     }
 
     /** Re-arrange all types (View › Arrange) and show them. */

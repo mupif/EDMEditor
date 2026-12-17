@@ -153,8 +153,10 @@ export async function launch(){
 export function errorCheck(page){
     const errors = [];
     return () => {
-        for(const e of page.events.splice(0))
-            if(e.method === 'Runtime.exceptionThrown') errors.push(e.params.exceptionDetails.exception?.description ?? e.params.exceptionDetails.text);
+        // only the exception events are consumed; others (e.g. network) stay for the test
+        for(const e of page.events.filter(e => e.method === 'Runtime.exceptionThrown'))
+            errors.push(e.params.exceptionDetails.exception?.description ?? e.params.exceptionDetails.text);
+        page.events = page.events.filter(e => e.method !== 'Runtime.exceptionThrown');
         assert.deepEqual(errors, [], 'errors in the page');
     };
 }
@@ -165,3 +167,36 @@ export const port = (type, id) => `${box(type)} [port="${id}"]`;
 export const row = (type, i) => `${box(type)} [joint-selector="rowBg${i}"]`;
 /** Expression of the edited schema document in the page. */
 export const schema = 'edmEditor.schema.toJSON()';
+
+/**
+ * Click a button by its text.
+ *
+ * @param {Page} page
+ * @param {string} scope - selector of the element containing the button
+ * @param {string} text - exact text of the button
+ */
+export async function clickButton(page, scope, text){
+    const found = await page.eval(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(scope + ' button')})]
+        .find(b => b.textContent === ${JSON.stringify(text)} && !b.disabled); if(b) b.setAttribute('data-test-click', ''); return !!b; })()`);
+    assert.ok(found, `no enabled button "${text}" in ${scope}`);
+    await page.click('[data-test-click]');
+    await page.eval(`document.querySelector('[data-test-click]')?.removeAttribute('data-test-click')`);
+}
+
+/**
+ * Paths of the API requests sent by the page since the last call (``Network.enable`` must be on).
+ *
+ * @param {Page} page
+ * @param {string} apiUrl
+ * @returns {string[]} e.g. ``GET EDM/db/schema``
+ */
+export function apiRequests(page, apiUrl){
+    const out = [];
+    page.events = page.events.filter(e => {
+        if(e.method !== 'Network.requestWillBeSent') return true;
+        const {url, method} = e.params.request;
+        if(url.startsWith(apiUrl) && method !== 'OPTIONS') out.push(`${method} ${decodeURIComponent(url.slice(apiUrl.length).split('?')[0])}`);
+        return false;
+    });
+    return out;
+}

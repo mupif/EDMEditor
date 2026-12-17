@@ -34,9 +34,10 @@ python3 -m http.server 8000
   any Chromium-based browser (e.g. `chrome-headless-shell`) and Node 22 or newer; `SCREENSHOT_DIR=dir` saves
   screenshots of the steps.
 - `tests/browser/db.mjs` — opening and saving a schema in a running MuPIF DB (log in, choose the database, the
-  review before saving, a unit refused by MuPIF DB): `npm run test:browser-db` with `CHROME`, `API_URL`, `API_USER`,
-  `API_PASSWORD` (an administrator) and `EDM_DB` (a database with `examples/dms-schema.json` and a stored BeamState
-  whose beam has a length and a height; the test changes its schema). The API must have the EDM editor endpoints
+  review before saving, a unit refused by MuPIF DB) and the data inspection (nothing loaded before asked, listing,
+  an entity and its links, a path, a find, the data check): `npm run test:browser-db` with `CHROME`, `API_URL`,
+  `API_USER`, `API_PASSWORD` (an administrator) and `EDM_DB` (see the header of the file for the data it needs;
+  the test changes its schema). The API must have the EDM editor endpoints
   of MuPIF DB (`GET /api/EDM/`, `dry_run`, `schema/usage`).
 
 ## License

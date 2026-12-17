@@ -12,6 +12,8 @@ import {PositionStore} from './PositionStore.js';
 import {readSchemaFile, schemaFileText, jsonFileName, downloadText} from './fileio.js';
 import {CanvasView} from './view/CanvasView.js';
 import {Inspector} from './view/Inspector.js';
+import {DataPanel} from './view/DataPanel.js';
+import {DataReader} from './api/DataReader.js';
 import {AppShell} from './view/AppShell.js';
 import {openContextMenu} from './view/ContextMenu.js';
 import {canvasMenuItems} from './view/canvasMenus.js';
@@ -33,7 +35,9 @@ export class App{
          * others meanwhile; null for a schema not from a database. @type {?string} */
         this.dbState = null;
         this.canvas = new CanvasView(editor, document.getElementById('canvas'));
-        this.inspector = new Inspector(editor, document.getElementById('sidebar'), {confirm: m => this.confirm(m)});
+        const {schemaPane, dataPane} = this.createTabs(document.getElementById('sidebar'));
+        this.inspector = new Inspector(editor, schemaPane, {confirm: m => this.confirm(m)});
+        this.dataPanel = new DataPanel(editor, dataPane, {reader: () => this.reader(), onUsage: usage => this.canvas.setDataMarks(usage)});
         this.shell = new AppShell(document.getElementById('menus'), this.menus(), id => this.run(id));
         this.createToolbar();
         this.fileInput = Object.assign(document.createElement('input'), {type: 'file', accept: '.json,application/json', hidden: true});
@@ -110,6 +114,46 @@ export class App{
         ];
     }
 
+    /**
+     * Tabs of the sidebar: the inspector of the schema, and the data inspection.
+     *
+     * @param {HTMLElement} sidebar
+     * @returns {{schemaPane: HTMLElement, dataPane: HTMLElement}}
+     */
+    createTabs(sidebar){
+        const tabs = Object.assign(document.createElement('div'), {className: 'sidebar-tabs'});
+        tabs.setAttribute('role', 'tablist');
+        const schemaPane = Object.assign(document.createElement('div'), {className: 'sidebar-pane', id: 'schema-pane'});
+        const dataPane = Object.assign(document.createElement('div'), {className: 'sidebar-pane', id: 'data-pane', hidden: true});
+        const show = name => {
+            schemaPane.hidden = name !== 'schema';
+            dataPane.hidden = name !== 'data';
+            for(const b of tabs.children) b.classList.toggle('active', b.dataset.tab === name);
+        };
+        for(const [name, label] of [['schema', 'Schema'], ['data', 'Data']]){
+            const b = Object.assign(document.createElement('button'), {textContent: label});
+            b.dataset.tab = name;
+            b.setAttribute('role', 'tab');
+            b.addEventListener('click', () => show(name));
+            tabs.append(b);
+        }
+        sidebar.append(tabs, schemaPane, dataPane);
+        show('schema');
+        this.showTab = show;
+        return {schemaPane, dataPane};
+    }
+
+    /**
+     * @returns {?DataReader} read-only access to the database the schema was opened from (null if it is not from
+     *     a database, or not logged in to its server)
+     */
+    reader(){
+        const {kind, name, server} = this.editor.source;
+        if(kind !== 'db' || !this.client?.isLoggedIn() || this.client.apiUrl !== server) return null;
+        if(this.dataReader?.client !== this.client || this.dataReader.db !== name) this.dataReader = new DataReader(this.client, name);
+        return this.dataReader;
+    }
+
     /** Toolbar: the most used commands. */
     createToolbar(){
         const bar = document.getElementById('toolbar');
@@ -144,7 +188,7 @@ export class App{
             case 'save': if(ed.source.kind === 'db') this.saveToDb(false); else this.saveFile(false); break;
             case 'openDb': if(this.discardChanges()) this.openFromDb(); break;
             case 'saveDb': this.saveToDb(true); break;
-            case 'logout': this.client?.logout(); this.client = null; showStatus('Logged out of MuPIF DB'); break;
+            case 'logout': this.client?.logout(); this.client = null; this.dataPanel.reset(); this.dataPanel.render(); showStatus('Logged out of MuPIF DB'); break;
             case 'saveAs': this.saveFile(true); break;
             case 'undo': ed.undo(); break;
             case 'redo': ed.redo(); break;

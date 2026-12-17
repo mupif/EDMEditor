@@ -22,7 +22,7 @@ export const FONT_FAMILY = 'Helvetica, Arial, sans-serif';
 export const COLORS = {
     paper: '#f7f8fa', grid: '#c9ced6', body: '#ffffff', stroke: '#8c959f', header: '#8fd3f4', text: '#1f2328',
     muted: '#57606a', link: '#555555', linkRow: '#0b5394', addLink: '#1a7f37', selected: '#e36209', selectedRow: '#fff1e5',
-    error: '#cf222e', errorRow: '#ffebe9',
+    error: '#cf222e', errorRow: '#ffebe9', dataWarning: '#ffb3ab',
 };
 
 /** Marker at the target of a single link (arrow) and of a list of links (crow's foot). */
@@ -120,10 +120,11 @@ export function linkPortId(attribute){
  * @param {boolean} [marks.selected] - whether the type is selected
  * @param {Set<string>} [marks.errorAttributes] - rows with errors (red)
  * @param {boolean} [marks.error] - whether the type itself has an error
+ * @param {?string} [marks.dataWarning] - problem of the stored data of the type (data check): red header with ⚠
  * @returns {joint.dia.Element}
  */
 export function createTypeCell(type, rows, position, size, marks = {}){
-    const {selectedAttribute = null, selected = false, errorAttributes = new Set(), error = false} = marks;
+    const {selectedAttribute = null, selected = false, errorAttributes = new Set(), error = false, dataWarning = null} = marks;
     const markup = [
         {tagName: 'rect', selector: 'body'},
         {tagName: 'rect', selector: 'header'},
@@ -133,7 +134,8 @@ export function createTypeCell(type, rows, position, size, marks = {}){
     const attrs = {
         body: {stroke: selected && selectedAttribute === null ? COLORS.selected : (error ? COLORS.error : COLORS.stroke),
             strokeWidth: selected && selectedAttribute === null ? 2.5 : 1},
-        title: {text: type},
+        title: {text: dataWarning ? `${type} ⚠` : type},
+        ...(dataWarning ? {header: {fill: COLORS.dataWarning}, headerBase: {fill: COLORS.dataWarning}} : {}),
     };
     rows.forEach((row, i) => {
         markup.push({tagName: 'rect', selector: `rowBg${i}`}, {tagName: 'text', selector: `rowText${i}`});

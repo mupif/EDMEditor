@@ -5,11 +5,12 @@
  * Needs (environment): ``CHROME`` (see cdp.mjs); ``API_URL`` (e.g. ``http://127.0.0.1:8005/api/``), ``API_USER``
  * and ``API_PASSWORD`` of an administrator; ``EDM_DB``, an EDM database with the example schema
  * ``examples/dms-schema.json`` and at least one stored BeamState whose beam has a length and a height (the
- * entities of MuPIF DB's tests). The test changes the schema of that database. Run:
+ * entities of MuPIF DB's tests), with a CrossSectionState storing a bendingMoment and a CTScan storing an attribute
+ * ``stray`` the schema does not have. The test changes the schema of that database. Run:
  * ``npm run test:browser-db``.
  */
 import assert from 'node:assert/strict';
-import {serve, launch, errorCheck, box, row, schema} from './cdp.mjs';
+import {serve, launch, errorCheck, box, row, schema, clickButton, apiRequests} from './cdp.mjs';
 
 const {API_URL, API_USER, API_PASSWORD, EDM_DB} = process.env;
 if(!API_URL || !API_USER || !API_PASSWORD || !EDM_DB){
@@ -42,6 +43,7 @@ try{
     browser = await launch();
     const {page} = browser;
     const checkErrors = errorCheck(page);
+    await page.send('Network.enable');
     await page.send('Page.navigate', {url: `${base}index.html?api=${encodeURIComponent(API_URL)}`});
     await page.until('!!globalThis.edmApp');
 
@@ -62,6 +64,51 @@ try{
     await page.until(`edmEditor.source.kind === 'db' && edmEditor.source.name === ${JSON.stringify(EDM_DB)} && !!document.querySelector('${box('Beam')}')`);
     assert.equal(await page.eval(`'meta' in ${schema}.Beam`), false);
     console.log('ok - logging in (a wrong password is reported) and opening a database');
+
+    // data inspection: nothing is loaded until asked
+    await page.click(`${box('BeamState')} [joint-selector="title"]`);
+    await page.click('.sidebar-tabs button[data-tab=data]');
+    await page.until(`!!document.querySelector('#data-pane button')`);
+    await page.eval('new Promise(r => setTimeout(r, 300))');
+    const sent = apiRequests(page, API_URL);
+    assert.deepEqual(sent.filter(r => !/^(POST login|GET EDM\/|GET EDM\/[^/]+\/schema)$/.test(r)), [], `only login, list and schema requests: ${sent}`);
+    console.log('ok - opening the database and selecting a type load no data');
+
+    // entities of a type, an entity, its links, a path, a find
+    await clickButton(page, '#data-pane', 'Load entities');
+    await page.until(`document.querySelectorAll('#data-pane .data-table tbody tr').length === 1`);
+    assert.deepEqual(apiRequests(page, API_URL).map(r => r.split(' ')[0]).filter(m => m !== 'GET' && m !== 'POST'), []);
+    await page.click('#data-pane .data-table .entity-chip');
+    await page.until(`document.querySelector('#data-pane h3')?.textContent.startsWith('BeamState')`);
+    const stateRows = await page.eval(`Object.fromEntries([...document.querySelectorAll('#data-pane .data-table.entity tr')].map(tr => [tr.cells[0].textContent, tr.cells[1].textContent]))`);
+    assert.match(stateRows.beam, /^Beam …/);
+    assert.match(stateRows.csState, /CrossSectionState …/);
+    assert.equal(stateRows.npointz, '—');
+    await page.click('#data-pane .data-table.entity tr:first-child .entity-chip');
+    await page.until(`document.querySelector('#data-pane h3')?.textContent.startsWith('Beam ')`);
+    const lengthText = await page.eval(`[...document.querySelectorAll('#data-pane .data-table.entity tr')].find(tr => tr.cells[0].textContent === 'length').cells[1].textContent`);
+    assert.equal(lengthText, '2.5 m');
+    await page.shot('data-entity');
+    await clickButton(page, '#data-pane', '‹ Back');
+    await page.until(`document.querySelector('#data-pane h3')?.textContent.startsWith('BeamState')`);
+    await type(page, '#data-pane .data-path', 'csState[:].bendingMoment');
+    await page.key('Enter', 'Enter', 13);
+    await page.until(`document.querySelector('#data-pane .data-json')?.textContent.includes('kN m')`);
+    await clickButton(page, '#data-pane', '‹ Back to the list');
+    await clickButton(page, '#data-pane', 'Find');
+    await page.until(`document.querySelector('#data-pane .insp-sub:last-of-type')?.textContent === '1 found' || [...document.querySelectorAll('#data-pane .insp-sub')].some(p => p.textContent === '1 found')`);
+    console.log('ok - listing entities, opening one, following a link, a path and a find');
+
+    // the data check marks the type storing an attribute the schema does not have
+    await page.mouse('mousePressed', 300, 700);
+    await page.mouse('mouseReleased', 300, 700);
+    await page.until('edmEditor.selection === null');
+    await clickButton(page, '#data-pane', 'Check data against schema');
+    await page.until(`[...document.querySelectorAll('#data-pane .insp-problems li')].some(li => li.textContent.includes('CTScan') && li.textContent.includes('stray'))`);
+    assert.equal(await page.eval(`edmCanvas.graph.getCell('type:CTScan').attr('title/text')`), 'CTScan ⚠');
+    await page.shot('data-check');
+    await page.click('.sidebar-tabs button[data-tab=schema]');
+    console.log('ok - the data check reports and marks stored attributes not in the schema');
 
     // delete Beam.length (stored in entities), change the unit of Beam.height
     const beamRows = await page.eval(`edmCanvas.graph.getCell('type:Beam').get('edmRows')`);
