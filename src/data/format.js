@@ -110,8 +110,8 @@ export function shortId(id){
 }
 
 /**
- * URL of DT Explorer showing an entity: MuPIF DB serves it under ``/dt_explorer/``, next to ``/api/`` (the
- * ``DTExplorer/`` directory of the DTVisualizer repository, ``DT_EXPLORER_PATH`` of the API). Relative to the API
+ * URL of DT Explorer (Digital Twin Explorer) showing an entity: MuPIF DB serves it under ``/dt_explorer/``, next to
+ * ``/api/`` (the ``Explorer/`` directory of the DTExplorer repository, ``DT_EXPLORER_PATH`` of the API). Relative to the API
  * URL, so it holds behind a proxy serving MuPIF DB under a prefix (``/api/api/`` → ``/api/dt_explorer/``).
  *
  * @param {string} apiUrl - e.g. ``https://server/api/``

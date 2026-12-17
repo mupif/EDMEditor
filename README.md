@@ -93,7 +93,7 @@ For a schema opened from MuPIF DB, the **Data** tab of the sidebar inspects the 
 and nothing is loaded until you ask: select a type and use *Load entities* (one page at a time, with the execution
 which created each entity), *Count* or *Find* (a MongoDB filter); click an entity to see its values, its metadata
 and its links (click a link to open the linked entity; *Back* returns), evaluate a dot-notation path from it, or open
-it in [DT Explorer](https://github.com/mupif/DTVisualizer) (MuPIF DB serves it under `/dt_explorer/`, see `DT_EXPLORER_PATH` in its EDM documentation). With nothing selected, *Check data against
+it in [DT Explorer](https://github.com/mupif/DTExplorer) (Digital Twin Explorer; MuPIF DB serves it under `/dt_explorer/`, see `DT_EXPLORER_PATH` in its EDM documentation). With nothing selected, *Check data against
 schema* lists stored attributes the schema does not have (those entities cannot be read), collections without a
 type and large entities, and marks the types concerned on the canvas.
 
