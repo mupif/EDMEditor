@@ -2,9 +2,9 @@
  * Menu bar of the application (after ``AppShell`` of the MuPIF workflow editor webWE).
  *
  * The menus are built from a definition (``label``, ``items``); an item is ``'-'`` (separator) or
- * ``{id, label, shortcut?, enabled?(), checked?()}``. Choosing an item calls ``run(id)``. Menus open on click; while
- * one is open, hovering another title switches to it; a click elsewhere or Escape closes it. Item states are
- * evaluated when a menu opens.
+ * ``{id, label, shortcut?, enabled?(), checked?()}`` (an option shows a check mark when on). Choosing an item calls
+ * ``run(id)``. Menus open on click; while one is open, hovering another title switches to it; a click elsewhere or
+ * Escape closes it. Item states are evaluated when a menu opens.
  */
 
 /**
@@ -13,6 +13,7 @@
  * @property {string} label
  * @property {string} [shortcut] - shown only (the keys are handled by the application)
  * @property {function(): boolean} [enabled]
+ * @property {function(): boolean} [checked] - the item is an option; shown with a check mark when on
  */
 
 /**
@@ -60,8 +61,11 @@ export class AppShell{
             if(item === '-'){ this.panel.append(document.createElement('hr')); continue; }
             const b = Object.assign(document.createElement('button'), {disabled: item.enabled ? !item.enabled() : false});
             b.dataset.command = item.id;
-            b.setAttribute('role', 'menuitem');
-            b.append(Object.assign(document.createElement('span'), {textContent: item.label}));
+            const checked = item.checked?.() ?? null;
+            b.setAttribute('role', checked === null ? 'menuitem' : 'menuitemcheckbox');
+            if(checked !== null) b.setAttribute('aria-checked', String(checked));
+            b.append(Object.assign(document.createElement('span'), {textContent: `${checked ? '✓ ' : ''}${item.label}`,
+                className: checked === null ? '' : 'menu-option'}));
             if(item.shortcut) b.append(Object.assign(document.createElement('kbd'), {textContent: item.shortcut}));
             b.addEventListener('click', () => { this.close(); this.run(item.id); });
             this.panel.append(b);

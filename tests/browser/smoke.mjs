@@ -144,6 +144,37 @@ try{
     assert.equal(dialogs.filter(m => /unsaved changes/.test(m)).length, 2, 'asked once per attempt');
     console.log('ok - opening a file asks about unsaved changes first (once)');
 
+    // View › Dark theme: the page and the canvas switch colors (remembered); back to light
+    const menu = async (title, command) => {
+        await page.eval(`[...document.querySelectorAll('.menu-title')].find(b => b.textContent === ${JSON.stringify(title)}).setAttribute('data-test-menu', '')`);
+        await page.click('[data-test-menu]');
+        await page.eval(`document.querySelector('[data-test-menu]').removeAttribute('data-test-menu')`);
+        await page.click(`.menu-panel [data-command="${command}"]`);
+    };
+    await menu('View', 'theme:dark');
+    await page.until(`document.documentElement.dataset.theme === 'dark'`);
+    assert.equal(await page.eval(`edmCanvas.graph.getCell('type:A').attr('body/fill')`), '#1c2128');
+    assert.equal(await page.eval(`getComputedStyle(document.body).backgroundColor`), 'rgb(13, 17, 23)');
+    assert.equal(await page.eval(`localStorage.getItem('edm-editor:theme')`), 'dark');
+    await page.shot('4-dark');
+    await menu('View', 'theme:light');
+    await page.until(`document.documentElement.dataset.theme === 'light'`);
+    assert.equal(await page.eval(`edmCanvas.graph.getCell('type:A').attr('body/fill')`), '#ffffff');
+    console.log('ok - the dark theme switches the page and the canvas');
+
+    // the minimap: a click moves the view; View › Minimap hides and shows it
+    assert.equal(await page.eval(`getComputedStyle(document.querySelector('.canvas-minimap')).display`), 'block');
+    const t0 = await page.eval('JSON.stringify(edmCanvas.paper.translate())');
+    const mm = await page.eval(`(() => { const r = document.querySelector('.canvas-minimap').getBoundingClientRect(); return {x: r.x + 10, y: r.y + 10}; })()`);
+    await page.mouse('mousePressed', mm.x, mm.y);
+    await page.mouse('mouseReleased', mm.x, mm.y);
+    assert.notEqual(await page.eval('JSON.stringify(edmCanvas.paper.translate())'), t0);
+    await menu('View', 'minimap');
+    await page.until(`getComputedStyle(document.querySelector('.canvas-minimap')).display === 'none'`);
+    await menu('View', 'minimap');
+    await page.until(`getComputedStyle(document.querySelector('.canvas-minimap')).display === 'block'`);
+    console.log('ok - the minimap moves the view and can be hidden');
+
     checkErrors();
     await page.shot('3-final');
     console.log('all browser checks passed');

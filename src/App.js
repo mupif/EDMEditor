@@ -15,6 +15,7 @@ import {Inspector} from './view/Inspector.js';
 import {DataPanel} from './view/DataPanel.js';
 import {DataReader} from './api/DataReader.js';
 import {AppShell} from './view/AppShell.js';
+import {ThemeManager} from './view/Theme.js';
 import {openContextMenu} from './view/ContextMenu.js';
 import {canvasMenuItems} from './view/canvasMenus.js';
 import {showStatus} from './view/status.js';
@@ -35,6 +36,7 @@ export class App{
          * others meanwhile; null for a schema not from a database. @type {?string} */
         this.dbState = null;
         this.canvas = new CanvasView(editor, document.getElementById('canvas'));
+        this.theme = new ThemeManager(this.canvas);
         const {schemaPane, dataPane} = this.createTabs(document.getElementById('sidebar'));
         this.inspector = new Inspector(editor, schemaPane, {confirm: m => this.confirm(m)});
         this.dataPanel = new DataPanel(editor, dataPane, {reader: () => this.reader(), onUsage: usage => this.canvas.setDataMarks(usage)});
@@ -110,6 +112,12 @@ export class App{
             {label: 'View', items: [
                 {id: 'fit', label: 'Fit to window'},
                 {id: 'arrange', label: 'Arrange all types'},
+                '-',
+                {id: 'minimap', label: 'Minimap', checked: () => this.canvas.minimap.visible},
+                '-',
+                {id: 'theme:light', label: 'Light theme', checked: () => this.theme.preference === 'light'},
+                {id: 'theme:dark', label: 'Dark theme', checked: () => this.theme.preference === 'dark'},
+                {id: 'theme:system', label: 'Theme of the system', checked: () => this.theme.preference === 'system'},
             ]},
         ];
     }
@@ -196,6 +204,8 @@ export class App{
             case 'delete': if(ed.selection) actions.deleteItem(ed, ed.selection.type, ed.selection.attribute, m => this.confirm(m)); break;
             case 'fit': this.canvas.zoom.fit(); break;
             case 'arrange': this.canvas.arrange(); break;
+            case 'minimap': this.canvas.minimap.setVisible(!this.canvas.minimap.visible); break;
+            case 'theme:light': case 'theme:dark': case 'theme:system': this.theme.setPreference(id.split(':')[1]); break;
             default: throw new Error(`Unknown command ${id}`);
             }
         }catch(err){

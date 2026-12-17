@@ -18,12 +18,34 @@ import {BOX, rowCenter} from './describe.js';
 /** Font of the canvas texts. */
 export const FONT_FAMILY = 'Helvetica, Arial, sans-serif';
 
-/** Colors of the canvas. */
-export const COLORS = {
-    paper: '#f7f8fa', grid: '#c9ced6', body: '#ffffff', stroke: '#8c959f', header: '#8fd3f4', text: '#1f2328',
-    muted: '#57606a', link: '#555555', linkRow: '#0b5394', addLink: '#1a7f37', selected: '#e36209', selectedRow: '#fff1e5',
-    error: '#cf222e', errorRow: '#ffebe9', dataWarning: '#ffb3ab',
+/** Colors of the canvas in the light and the dark theme (after CANVAS_THEMES of webWE). */
+export const CANVAS_THEMES = {
+    light: {
+        paper: '#f7f8fa', grid: '#c9ced6', body: '#ffffff', stroke: '#8c959f', header: '#8fd3f4', headerText: '#1f2328',
+        text: '#1f2328', muted: '#57606a', link: '#555555', linkRow: '#0b5394', portStroke: '#ffffff', addLink: '#1a7f37',
+        selected: '#e36209', selectedRow: '#fff1e5', error: '#cf222e', errorRow: '#ffebe9', dataWarning: '#ffb3ab',
+        shadow: 0.15,
+    },
+    dark: {
+        paper: '#0d1117', grid: '#2d333b', body: '#1c2128', stroke: '#545d68', header: '#1f4e6e', headerText: '#e6edf3',
+        text: '#e6edf3', muted: '#9aa5b1', link: '#9aa5b1', linkRow: '#79c0ff', portStroke: '#1c2128', addLink: '#2ea043',
+        selected: '#f0883e', selectedRow: '#3d2a1a', error: '#f85149', errorRow: '#3c1618', dataWarning: '#8b2c26',
+        shadow: 0.5,
+    },
 };
+
+/** Colors of the canvas in use (the current theme, see ``setCanvasTheme``). */
+export const COLORS = {...CANVAS_THEMES.light};
+
+/**
+ * Select the colors of the canvas; it must be redrawn afterwards (the colors are given to every cell when it is
+ * created).
+ *
+ * @param {string} name - 'light' or 'dark'
+ */
+export function setCanvasTheme(name){
+    Object.assign(COLORS, CANVAS_THEMES[name] ?? CANVAS_THEMES.light);
+}
 
 /** Marker at the target of a single link (arrow) and of a list of links (crow's foot). */
 const MARKERS = {
@@ -131,11 +153,15 @@ export function createTypeCell(type, rows, position, size, marks = {}){
         {tagName: 'rect', selector: 'headerBase'},
         {tagName: 'text', selector: 'title'},
     ];
+    const headerFill = dataWarning ? COLORS.dataWarning : COLORS.header;
+    // the colors of the theme are given to every cell (the defaults of the shape are those of the light theme)
     const attrs = {
-        body: {stroke: selected && selectedAttribute === null ? COLORS.selected : (error ? COLORS.error : COLORS.stroke),
-            strokeWidth: selected && selectedAttribute === null ? 2.5 : 1},
-        title: {text: dataWarning ? `${type} ⚠` : type},
-        ...(dataWarning ? {header: {fill: COLORS.dataWarning}, headerBase: {fill: COLORS.dataWarning}} : {}),
+        body: {fill: COLORS.body, stroke: selected && selectedAttribute === null ? COLORS.selected : (error ? COLORS.error : COLORS.stroke),
+            strokeWidth: selected && selectedAttribute === null ? 2.5 : 1,
+            filter: {name: 'dropShadow', args: {dx: 0, dy: 1, blur: 3, color: '#000000', opacity: COLORS.shadow}}},
+        header: {fill: headerFill},
+        headerBase: {fill: headerFill},
+        title: {text: dataWarning ? `${type} ⚠` : type, fill: COLORS.headerText},
     };
     rows.forEach((row, i) => {
         markup.push({tagName: 'rect', selector: `rowBg${i}`}, {tagName: 'text', selector: `rowText${i}`});
@@ -145,10 +171,13 @@ export function createTypeCell(type, rows, position, size, marks = {}){
             fontFamily: FONT_FAMILY, fill: errorAttributes.has(row.name) ? COLORS.error : (row.link ? COLORS.linkRow : COLORS.text),
             pointerEvents: 'none'};
     });
-    const ports = [{id: 'head', group: 'head', args: {x: 0, y: BOX.HEADER_H / 2}},
-        {id: 'add', group: 'add', args: {x: size.w, y: BOX.HEADER_H / 2}}];
+    const ports = [
+        {id: 'head', group: 'head', args: {x: 0, y: BOX.HEADER_H / 2}, attrs: {portBody: {fill: COLORS.stroke, stroke: COLORS.portStroke}}},
+        {id: 'add', group: 'add', args: {x: size.w, y: BOX.HEADER_H / 2}, attrs: {portBody: {fill: COLORS.addLink, stroke: COLORS.portStroke}}},
+    ];
     rows.forEach((row, i) => {
-        if(row.link !== null) ports.push({id: linkPortId(row.name), group: 'out', args: {x: size.w, y: rowCenter(i)}});
+        if(row.link !== null) ports.push({id: linkPortId(row.name), group: 'out', args: {x: size.w, y: rowCenter(i)},
+            attrs: {portBody: {fill: COLORS.linkRow, stroke: COLORS.portStroke}}});
     });
     return new joint.shapes.edm.Type({
         id: typeCellId(type),

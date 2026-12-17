@@ -22,8 +22,9 @@
  * What the hooks do (actions, menus) is set up by the application (``main.js``).
  */
 import {describeType, measureType} from './describe.js';
-import {defineShapes, createTypeCell, createLinkCell, measureText, COLORS} from './Shapes.js';
+import {defineShapes, createTypeCell, createLinkCell, measureText, COLORS, setCanvasTheme} from './Shapes.js';
 import {CanvasZoomPan} from './ZoomPan.js';
+import {CanvasMinimap} from './Minimap.js';
 import {validateSchema} from '../model/validate.js';
 
 export class CanvasView{
@@ -58,6 +59,7 @@ export class CanvasView{
             snapLinks: {radius: 30},
         });
         this.zoom = new CanvasZoomPan(this.paper);
+        this.minimap = new CanvasMinimap(this);
         /** Hook: called with (type, attribute or null, event) on a right click of a box or an edge; null type for the
          * blank canvas. */
         this.onContextMenu = null;
@@ -204,6 +206,19 @@ export class CanvasView{
             const unknown = Object.keys(u.unknownAttributes ?? {});
             if(unknown.length > 0) this.dataMarks.set(type, `stored attributes not in the schema: ${unknown.join(', ')}`);
         }
+        this.render();
+    }
+
+    /**
+     * Switch the colors of the canvas (see ``ThemeManager``) and redraw it, keeping the view.
+     *
+     * @param {string} name - 'light' or 'dark'
+     */
+    applyTheme(name){
+        setCanvasTheme(name);
+        this.paper.drawBackground({color: COLORS.paper});
+        this.paper.setGrid({name: 'dot', args: {color: COLORS.grid}});   // redraws the grid
+        this.minimap.paper.drawBackground({color: COLORS.paper});
         this.render();
     }
 
