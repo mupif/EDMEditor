@@ -110,7 +110,8 @@ export function shortId(id){
 }
 
 /**
- * URL of the EDM Visualizer showing an entity (served by MuPIF DB under ``/edm_visualizer/``, next to ``/api/``).
+ * URL of DT Visualizer showing an entity: the page MuPIF DB serves under ``/edm_visualizer/``, next to ``/api/``
+ * (from the DTVisualizer repository, formerly EDMVisualizer; its pages take the parameters ``db``, ``type``, ``id``).
  *
  * @param {string} apiUrl - e.g. ``https://server/api/``
  * @param {string} db

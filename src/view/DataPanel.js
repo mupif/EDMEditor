@@ -9,7 +9,7 @@
  * - a type selected: *Load entities* (one page at a time, with the execution which created each), *Count* (entities
  *   and entities per attribute), *Find* (a MongoDB filter, IDs listed);
  * - an entity (clicked in a list): its values, its links as clickable chips (opening the linked entity; *Back*
- *   returns), its metadata, a link to the EDM Visualizer, and a dot-notation *path* evaluated from it.
+ *   returns), its metadata, a link to DT Visualizer, and a dot-notation *path* evaluated from it.
  */
 import {describeEntity, shortId, visualizerUrl, parseFilter} from '../data/format.js';
 import {h} from './Dialogs.js';
@@ -248,7 +248,7 @@ export class DataPanel{
         const nav = h('div', {className: 'insp-buttons'});
         this.button(nav, `‹ Back${this.stack.length > 1 ? '' : ' to the list'}`, () => { this.stack.pop(); this.render(); });
         nav.append(h('a', {href: visualizerUrl(reader.client.apiUrl, reader.db, e.type, e.id), target: '_blank', rel: 'noopener',
-            textContent: 'Open in EDM Visualizer'}));
+            textContent: 'Open in DT Visualizer'}));
         s.append(nav, h('h3', {textContent: `${e.type} `}, h('code', {textContent: e.id})));
         if(e.busy) s.append(h('p', {className: 'insp-hint', textContent: 'Loading…'}));
         this.error(s, e.error);

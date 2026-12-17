@@ -1,9 +1,9 @@
 /**
  * Client of the MuPIF DB REST API for the EDM editor.
  *
- * Authentication follows the EDM Visualizer (``DynamicVisualizer/index.html``) and ``getAuthToken()`` of the
- * Python client (``mupifDB/api/client_mupif.py``): ``POST login`` with the e-mail and password (form data) gives a
- * bearer token; it is refreshed (``POST refresh_token``) within 15 minutes of its expiry and renewed by a new login
+ * Authentication follows DT Visualizer, formerly EDM Visualizer (``DynamicVisualizer/index.html``), and
+ * ``getAuthToken()`` of the Python client (``mupifDB/api/client_mupif.py``): ``POST login`` with the e-mail and
+ * password (form data) gives a bearer token; it is refreshed (``POST refresh_token``) within 15 minutes of its expiry and renewed by a new login
  * when it expired; a request refused with 401 is repeated once after logging in again. The credentials are kept
  * in memory only (never stored).
  *
