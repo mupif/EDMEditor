@@ -44,6 +44,8 @@ class Page{
         this.id = 0;
         this.pending = new Map();
         this.events = [];
+        /** Handler of native dialogs (alert, confirm, prompt); they block the page until answered. */
+        this.onDialog = null;
         this.ws.onmessage = msg => {
             const data = JSON.parse(msg.data);
             if(data.id && this.pending.has(data.id)){
@@ -51,7 +53,8 @@ class Page{
                 this.pending.delete(data.id);
                 if(data.error) reject(new Error(`${data.error.message} ${data.error.data ?? ''}`));
                 else resolve(data.result);
-            }else if(data.method) this.events.push(data);
+            }else if(data.method === 'Page.javascriptDialogOpening' && this.onDialog) this.onDialog(data.params);
+            else if(data.method) this.events.push(data);
         };
     }
     open(){
@@ -145,6 +148,17 @@ try{
     await page.send('Page.enable');
     await page.send('Runtime.enable');
     await page.send('Emulation.setDeviceMetricsOverride', {width: 1400, height: 820, deviceScaleFactor: 1, mobile: false});
+    /** Answers to native dialogs (confirm, prompt), in order; each is {accept, text?}. */
+    const dialogAnswers = [];
+    const dialogs = [];
+    page.onDialog = async params => {
+        dialogs.push(params.message);
+        const answer = dialogAnswers.shift() ?? {accept: false};
+        await page.send('Page.handleJavaScriptDialog', {accept: answer.accept, promptText: answer.text ?? ''});
+    };
+    const downloads = fs.mkdtempSync(path.join(process.env.TMPDIR ?? '/tmp', 'edm-downloads-'));
+    await page.send('Browser.setDownloadBehavior', {behavior: 'allow', downloadPath: downloads}).catch(() =>
+        page.send('Page.setDownloadBehavior', {behavior: 'allow', downloadPath: downloads}));
     const errors = [];
     const checkErrors = () => {
         for(const e of page.events.splice(0))
@@ -220,6 +234,49 @@ try{
     await page.key('z', 'KeyZ', 90, 2 /* Ctrl */);
     await page.until(`'NewType' in ${schema}`);
     console.log('ok - Delete removes the selected type, Ctrl+Z restores it');
+
+    // Ctrl+S saves the edited file (download) with the same name; the result is the edited schema
+    await page.key('s', 'KeyS', 83, 2);
+    const saved = path.join(downloads, 'bridge.json');
+    for(let i = 0; i < 50 && !fs.existsSync(saved); i++) await new Promise(r => setTimeout(r, 100));
+    assert.ok(fs.existsSync(saved), 'file downloaded');
+    const doc = JSON.parse(fs.readFileSync(saved, 'utf8'));
+    assert.deepEqual(doc.Segment.section2, {link: 'CrossSection'});
+    assert.deepEqual(doc.Segment.length, {unit: 'mm'});
+    assert.deepEqual(doc.NewType, {});
+    assert.equal(await page.eval('edmEditor.isDirty()'), false);
+    console.log('ok - Ctrl+S downloads the edited schema and marks it saved');
+
+    // moving a box (drag its header) is remembered for the file across a reload
+    const before = await page.eval(`edmEditor.positions.get('Bridge')`);
+    const title = await page.center(`${box('Bridge')} [joint-selector="title"]`);
+    await page.mouse('mousePressed', title.x, title.y);
+    for(let i = 1; i <= 5; i++) await page.mouse('mouseMoved', title.x, title.y + 40 * i);
+    await page.mouse('mouseReleased', title.x, title.y + 200);
+    await page.until(`edmEditor.positions.get('Bridge').y !== ${before.y}`);
+    const moved = await page.eval(`edmEditor.positions.get('Bridge')`);
+    await page.send('Page.navigate', {url: `${base}index.html?file=examples/bridge.json`});
+    await page.until(`globalThis.edmEditor?.schema.types.size === 6 && !!document.querySelector('${box('Bridge')}')`);
+    assert.deepEqual(await page.eval(`edmEditor.positions.get('Bridge')`), moved);
+    console.log('ok - positions are remembered per file');
+
+    // open a file through the file chooser; with unsaved changes the user is asked first
+    await page.eval(`edmApp.run('addType')`);
+    const other = path.join(downloads, 'other.json');
+    fs.writeFileSync(other, JSON.stringify({A: {b: {link: 'B'}}, B: {x: {unit: 'm'}}}));
+    dialogAnswers.push({accept: false});
+    await page.eval(`edmApp.run('open')`);
+    assert.match(dialogs.at(-1), /unsaved changes/);
+    assert.equal(await page.eval(`'NewType' in ${schema}`), true);
+    dialogAnswers.push({accept: true});
+    await page.eval(`edmApp.run('open')`);
+    const {root} = await page.send('DOM.getDocument');
+    const {nodeId} = await page.send('DOM.querySelector', {nodeId: root.nodeId, selector: 'input[type=file]'});
+    await page.send('DOM.setFileInputFiles', {nodeId, files: [other]});
+    await page.until(`edmEditor.source.name === 'other.json'`);
+    assert.deepEqual(await page.eval(schema), {A: {b: {link: 'B'}}, B: {x: {unit: 'm'}}});
+    assert.equal(dialogs.filter(m => /unsaved changes/.test(m)).length, 2, 'asked once per attempt');
+    console.log('ok - opening a file asks about unsaved changes first (once)');
 
     checkErrors();
     await page.shot('3-final');

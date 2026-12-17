@@ -149,3 +149,18 @@ a { color: var(--accent); }
 .context-menu button { display: block; width: 100%; text-align: left; border: none; border-radius: 0; padding: 5px 14px; }
 .context-menu button.danger { color: var(--danger); }
 .context-menu hr { margin: 4px 0; border: none; border-top: 1px solid var(--border); }
+
+/* menu bar */
+#menus { display: flex; gap: 2px; }
+.menu-title { border: none; background: transparent; padding: 4px 10px; }
+.menu-title.open, .menu-title:hover { background: #e6eaef; }
+.menu-panel {
+    position: fixed; z-index: 100; min-width: 220px; padding: 4px 0; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+}
+.menu-panel button {
+    display: flex; justify-content: space-between; gap: 24px; width: 100%; text-align: left;
+    border: none; border-radius: 0; padding: 5px 14px;
+}
+.menu-panel kbd { color: var(--muted); font-family: var(--font); font-size: 11px; }
+.menu-panel hr { margin: 4px 0; border: none; border-top: 1px solid var(--border); }
