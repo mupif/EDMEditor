@@ -8,12 +8,12 @@ import {MupifDbClient} from '../api/MupifDbClient.js';
 const LAST_URL_KEY = 'edm-editor:api-url';
 
 /**
- * @returns {string} the API URL to propose: ``?api=`` of the page, else the last one used, else ``/api/`` of the
- *     page's server
+ * The API URL the login dialog proposes. It is never taken from the page's URL: a crafted link could otherwise
+ * propose a server of its author, to which the user would send their password.
+ *
+ * @returns {string} the last one used (remembered by the browser), else ``/api/`` of the page's server
  */
 export function defaultApiUrl(){
-    const param = new URLSearchParams(location.search).get('api');
-    if(param) return param;
     try{
         const last = localStorage.getItem(LAST_URL_KEY);
         if(last) return last;

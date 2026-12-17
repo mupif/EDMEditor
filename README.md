@@ -18,9 +18,10 @@ python3 -m http.server 8000
 # then open http://localhost:8000/
 ```
 
-(ES modules are not loaded from `file://` URLs, so a web server is needed.) Page parameters:
-`?file=examples/bridge.json` opens a schema file of the server, `?api=https://server/api/` proposes the MuPIF DB
-API to log in to.
+(ES modules are not loaded from `file://` URLs, so a web server is needed.) Page parameter:
+`?file=examples/bridge.json` opens a schema file of the server. The MuPIF DB API is typed in the login dialog, which
+proposes the last one used, else `/api/` of the page's server. It cannot be given in the page's URL: a crafted link
+could otherwise propose a server to which you would send your password.
 
 ## Using the editor
 

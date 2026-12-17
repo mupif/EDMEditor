@@ -44,13 +44,15 @@ try{
     const {page} = browser;
     const checkErrors = errorCheck(page);
     await page.send('Network.enable');
-    await page.send('Page.navigate', {url: `${base}index.html?api=${encodeURIComponent(API_URL)}`});
+    // a server given in the page's URL is not proposed (a link must not choose where the password goes)
+    await page.send('Page.navigate', {url: `${base}index.html?api=${encodeURIComponent('https://elsewhere.example/api/')}`});
     await page.until('!!globalThis.edmApp');
 
     // log in and choose the database
     await page.eval(`edmApp.run('openDb')`);
     await page.until(`!!document.querySelector('.dialog input[name=username]')`);
-    assert.equal(await page.eval(`document.querySelector('.dialog input[name=api]').value`), API_URL);
+    assert.equal(await page.eval(`document.querySelector('.dialog input[name=api]').value`), `${base}api/`);
+    await type(page, '.dialog input[name=api]', API_URL);
     await type(page, '.dialog input[name=username]', API_USER);
     await type(page, '.dialog input[name=password]', 'wrong password');
     await page.click('.dialog button[data-value=ok]');
