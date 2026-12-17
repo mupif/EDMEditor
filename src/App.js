@@ -16,6 +16,7 @@ import {DataPanel} from './view/DataPanel.js';
 import {DataReader} from './api/DataReader.js';
 import {AppShell} from './view/AppShell.js';
 import {ThemeManager} from './view/Theme.js';
+import {PanelLayout} from './view/Panels.js';
 import {openContextMenu} from './view/ContextMenu.js';
 import {canvasMenuItems} from './view/canvasMenus.js';
 import {showStatus} from './view/status.js';
@@ -114,6 +115,7 @@ export class App{
                 {id: 'fit', label: 'Fit to window'},
                 {id: 'arrange', label: 'Arrange all types'},
                 '-',
+                {id: 'sidebar', label: 'Sidebar', checked: () => this.panels.isOpen()},
                 {id: 'minimap', label: 'Minimap', checked: () => this.canvas.minimap.visible},
                 '-',
                 {id: 'theme:light', label: 'Light theme', checked: () => this.theme.preference === 'light'},
@@ -135,9 +137,12 @@ export class App{
         const schemaPane = Object.assign(document.createElement('div'), {className: 'sidebar-pane', id: 'schema-pane'});
         const dataPane = Object.assign(document.createElement('div'), {className: 'sidebar-pane', id: 'data-pane', hidden: true});
         const show = name => {
+            this.currentTab = name;
             schemaPane.hidden = name !== 'schema';
             dataPane.hidden = name !== 'data';
             for(const b of tabs.children) b.classList.toggle('active', b.dataset.tab === name);
+            // the sidebar has a width for each tab
+            this.panels?.apply();
         };
         for(const [name, label] of [['schema', 'Schema'], ['data', 'Data']]){
             const b = Object.assign(document.createElement('button'), {textContent: label});
@@ -149,6 +154,8 @@ export class App{
         sidebar.append(tabs, schemaPane, dataPane);
         show('schema');
         this.showTab = show;
+        this.panels = new PanelLayout(sidebar, {tabs: [['schema', 'Schema'], ['data', 'Data']], currentTab: () => this.currentTab,
+            showTab: show, onResize: () => this.canvas.minimap.updateViewport()});
         return {schemaPane, dataPane};
     }
 
@@ -206,6 +213,7 @@ export class App{
             case 'fit': this.canvas.zoom.fit(); break;
             case 'arrange': this.canvas.arrange(); break;
             case 'minimap': this.canvas.minimap.setVisible(!this.canvas.minimap.visible); break;
+            case 'sidebar': this.panels.toggle(); break;
             case 'theme:light': case 'theme:dark': case 'theme:system': this.theme.setPreference(id.split(':')[1]); break;
             default: throw new Error(`Unknown command ${id}`);
             }

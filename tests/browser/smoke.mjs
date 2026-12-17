@@ -175,6 +175,35 @@ try{
     await page.until(`getComputedStyle(document.querySelector('.canvas-minimap')).display === 'block'`);
     console.log('ok - the minimap moves the view and can be hidden');
 
+    // the sidebar: collapse to its rail, reopen on a tab, resize (a width per tab, remembered), View › Sidebar
+    const width = sel => page.eval(`Math.round(document.querySelector('${sel}').getBoundingClientRect().width)`);
+    const canvasW = await width('#canvas');
+    await page.click('.sidebar-tabs .panel-collapse');
+    await page.until(`document.querySelector('#sidebar').classList.contains('collapsed')`);
+    assert.equal(await width('#sidebar'), 32);
+    assert.ok(await width('#canvas') > canvasW + 250, 'the canvas takes the room');
+    await page.click('.panel-rail-button[title="Show the Data tab"]');
+    await page.until(`!document.querySelector('#sidebar').classList.contains('collapsed') && !document.querySelector('#data-pane').hidden`);
+    const dataW = await width('#sidebar');
+    const r = await page.eval(`(() => { const b = document.querySelector('.panel-resizer').getBoundingClientRect(); return {x: b.x + 3, y: b.y + 200}; })()`);
+    await page.mouse('mousePressed', r.x, r.y);
+    for(let i = 1; i <= 5; i++) await page.mouse('mouseMoved', r.x - 20 * i, r.y);
+    await page.mouse('mouseReleased', r.x - 100, r.y);
+    await page.until(`Math.round(document.querySelector('#sidebar').getBoundingClientRect().width) === ${dataW + 100}`);
+    await page.click('.sidebar-tabs button[data-tab=schema]');
+    assert.notEqual(await width('#sidebar'), dataW + 100, 'the schema tab keeps its own width');
+    assert.equal(JSON.parse(await page.eval(`localStorage.getItem('edm-editor:panels')`)).widths.data, dataW + 100);
+    await menu('View', 'sidebar');
+    await page.until(`document.querySelector('#sidebar').classList.contains('collapsed')`);
+    await menu('View', 'sidebar');
+    await page.until(`!document.querySelector('#sidebar').classList.contains('collapsed')`);
+    await page.eval('window.beforeReload = true');   // to wait for the new page, not the old one
+    await page.send('Page.reload');
+    await page.until(`!window.beforeReload && !!globalThis.edmApp && !!document.querySelector('.sidebar-tabs button[data-tab=data]')`);
+    await page.click('.sidebar-tabs button[data-tab=data]');
+    assert.equal(await width('#sidebar'), dataW + 100, 'remembered across a reload');
+    console.log('ok - the sidebar collapses, reopens on a tab and is resized per tab');
+
     checkErrors();
     await page.shot('3-final');
     console.log('all browser checks passed');

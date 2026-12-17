@@ -49,8 +49,10 @@ link row to the linked type; a crow's foot marks a list of links.
 - **Navigate**: the mouse wheel zooms, dragging the blank canvas pans, *Fit* shows the whole schema; the
   **minimap** in the bottom-right corner shows an overview (click or drag in it to move the view; *View › Minimap*
   hides it).
-- **Theme**: *View › Light theme*, *Dark theme* or *Theme of the system*; the choice, and whether the minimap is
-  shown, are remembered by the browser.
+- **Sidebar**: the » in its tab bar (or *View › Sidebar*) collapses it to a narrow rail, whose *Schema* and *Data*
+  buttons open it again on that tab; drag its edge towards the canvas to resize it (each tab keeps its own width).
+- **Theme**: *View › Light theme*, *Dark theme* or *Theme of the system*. The choice, the minimap and the sidebar
+  state and widths are remembered by the browser.
 
 ![Editing an attribute in the inspector](docs/screenshots/edit-attribute.png)
 
@@ -126,7 +128,7 @@ editor (`GET /api/EDM/`, schema validation with `dry_run`, `schema/usage`; MuPIF
 - `examples/` — example schemas;
 - `tests/` — unit tests (`tests/*.test.js`): `npm test` (or `node --test`), Node 20 or newer, no dependencies.
 - `tests/browser/smoke.mjs` — a browser test with real mouse and keyboard input (adding and re-targeting links
-  by dragging, the inspector, context menus, Delete, undo, files, the theme and the minimap): `CHROME=/path/to/chrome npm run test:browser`, with
+  by dragging, the inspector, context menus, Delete, undo, files, the theme, the minimap and the sidebar): `CHROME=/path/to/chrome npm run test:browser`, with
   any Chromium-based browser (e.g. `chrome-headless-shell`) and Node 22 or newer; `SCREENSHOT_DIR=dir` saves
   screenshots of the steps.
 - `tests/browser/db.mjs` — opening and saving a schema in a running MuPIF DB (log in, choose the database, the
