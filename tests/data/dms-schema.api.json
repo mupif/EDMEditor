@@ -1,0 +1,294 @@
+{
+ "Beam": {
+  "cs": {
+   "dtype": "f",
+   "unit": null,
+   "shape": [],
+   "link": "CrossSection",
+   "implicit": {}
+  },
+  "length": {
+   "dtype": "f",
+   "unit": "m",
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "height": {
+   "dtype": "f",
+   "unit": "m",
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "density": {
+   "dtype": "f",
+   "unit": "kg/m3",
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "bc_0": {
+   "dtype": "?",
+   "unit": null,
+   "shape": [
+    3
+   ],
+   "link": null,
+   "implicit": {}
+  },
+  "bc_1": {
+   "dtype": "?",
+   "unit": null,
+   "shape": [
+    3
+   ],
+   "link": null,
+   "implicit": {}
+  },
+  "meta": {
+   "dtype": "object",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  }
+ },
+ "CrossSection": {
+  "rve": {
+   "dtype": "f",
+   "unit": null,
+   "shape": [],
+   "link": "ConcreteRVE",
+   "implicit": {}
+  },
+  "rvePositions": {
+   "dtype": "f",
+   "unit": "m",
+   "shape": [
+    -1,
+    3
+   ],
+   "link": null,
+   "implicit": {}
+  },
+  "meta": {
+   "dtype": "object",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  }
+ },
+ "ConcreteRVE": {
+  "ct": {
+   "dtype": "f",
+   "unit": null,
+   "shape": [],
+   "link": "CTScan",
+   "implicit": {}
+  },
+  "origin": {
+   "dtype": "f",
+   "unit": "m",
+   "shape": [
+    3
+   ],
+   "link": null,
+   "implicit": {}
+  },
+  "size": {
+   "dtype": "f",
+   "unit": "um",
+   "shape": [
+    3
+   ],
+   "link": null,
+   "implicit": {}
+  },
+  "materials": {
+   "dtype": "f",
+   "unit": null,
+   "shape": [
+    -1
+   ],
+   "link": "MaterialRecord",
+   "implicit": {}
+  },
+  "meta": {
+   "dtype": "object",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  }
+ },
+ "CTScan": {
+  "id": {
+   "dtype": "str",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "image": {
+   "dtype": "bytes",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "meta": {
+   "dtype": "object",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  }
+ },
+ "BeamState": {
+  "beam": {
+   "dtype": "f",
+   "unit": null,
+   "shape": [],
+   "link": "Beam",
+   "implicit": {}
+  },
+  "cs": {
+   "dtype": "f",
+   "unit": null,
+   "shape": [],
+   "link": "CrossSection",
+   "implicit": {}
+  },
+  "npointz": {
+   "dtype": "i",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "csState": {
+   "dtype": "f",
+   "unit": null,
+   "shape": [
+    -1
+   ],
+   "link": "CrossSectionState",
+   "implicit": {}
+  },
+  "meta": {
+   "dtype": "object",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  }
+ },
+ "CrossSectionState": {
+  "rveStates": {
+   "dtype": "f",
+   "unit": null,
+   "shape": [
+    -1
+   ],
+   "link": "ConcreteRVEState",
+   "implicit": {}
+  },
+  "bendingMoment": {
+   "dtype": "f",
+   "unit": "kN*m",
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "kappa": {
+   "dtype": "f",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "eps_axial": {
+   "dtype": "f",
+   "unit": "um/m",
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "meta": {
+   "dtype": "object",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  }
+ },
+ "ConcreteRVEState": {
+  "rve": {
+   "dtype": "f",
+   "unit": null,
+   "shape": [],
+   "link": "ConcreteRVE",
+   "implicit": {}
+  },
+  "sigmaHom": {
+   "dtype": "f",
+   "unit": "MPa",
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "epsHom": {
+   "dtype": "f",
+   "unit": "um/m",
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "stiffness": {
+   "dtype": "f",
+   "unit": "MPa",
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "eps0hom": {
+   "dtype": "f",
+   "unit": "um/m",
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "meta": {
+   "dtype": "object",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  }
+ },
+ "MaterialRecord": {
+  "name": {
+   "dtype": "str",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "props": {
+   "dtype": "object",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  },
+  "meta": {
+   "dtype": "object",
+   "unit": null,
+   "shape": [],
+   "link": null,
+   "implicit": {}
+  }
+ }
+}

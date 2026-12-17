@@ -28,7 +28,7 @@ python3 -m http.server 8000
 - `lib/` — vendored libraries: [JointJS](lib/joint/README.md) (canvas) and [dagre](lib/dagre/README.md)
   (graph layout);
 - `examples/` — example schemas;
-- `tests/` — unit tests: `npm test` (or `node --test tests/`), Node 20 or newer, no dependencies.
+- `tests/` — unit tests (`tests/*.test.js`): `npm test` (or `node --test`), Node 20 or newer, no dependencies.
 
 ## License
 
