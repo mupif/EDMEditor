@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "test:browser": "node tests/browser/smoke.mjs"
+    "test:browser": "node tests/browser/smoke.mjs",
+    "test:browser-db": "node tests/browser/db.mjs"
   }
 }

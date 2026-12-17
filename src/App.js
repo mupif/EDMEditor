@@ -16,6 +16,8 @@ import {AppShell} from './view/AppShell.js';
 import {openContextMenu} from './view/ContextMenu.js';
 import {canvasMenuItems} from './view/canvasMenus.js';
 import {showStatus} from './view/status.js';
+import {chooseDatabase, reviewDialog} from './view/DbDialogs.js';
+import {prepareSave, storedState} from './review.js';
 import * as actions from './actions.js';
 
 export class App{
@@ -25,6 +27,11 @@ export class App{
     constructor(editor){
         this.editor = editor;
         this.store = new PositionStore(globalThis.localStorage);
+        /** Logged-in MuPIF DB client, if any. @type {?import('./api/MupifDbClient.js').MupifDbClient} */
+        this.client = null;
+        /** The schema as last loaded from or saved to its database (``storedState``), to detect changes made by
+         * others meanwhile; null for a schema not from a database. @type {?string} */
+        this.dbState = null;
         this.canvas = new CanvasView(editor, document.getElementById('canvas'));
         this.inspector = new Inspector(editor, document.getElementById('sidebar'), {confirm: m => this.confirm(m)});
         this.shell = new AppShell(document.getElementById('menus'), this.menus(), id => this.run(id));
@@ -82,8 +89,12 @@ export class App{
                 {id: 'new', label: 'New schema'},
                 {id: 'open', label: 'Open file…', shortcut: 'Ctrl+O'},
                 '-',
-                {id: 'save', label: 'Save file', shortcut: 'Ctrl+S'},
+                {id: 'save', label: 'Save', shortcut: 'Ctrl+S'},
                 {id: 'saveAs', label: 'Save file as…'},
+                '-',
+                {id: 'openDb', label: 'Open from MuPIF DB…'},
+                {id: 'saveDb', label: 'Save to MuPIF DB…'},
+                {id: 'logout', label: 'Log out of MuPIF DB', enabled: () => this.client?.isLoggedIn() === true},
             ]},
             {label: 'Edit', items: [
                 {id: 'undo', label: 'Undo', shortcut: 'Ctrl+Z', enabled: () => ed.history.canUndo()},
@@ -130,7 +141,10 @@ export class App{
             switch(id){
             case 'new': if(this.discardChanges()) this.openSchema(new Schema(), {kind: 'new', name: 'untitled', server: null}); break;
             case 'open': if(this.discardChanges()) this.fileInput.click(); break;
-            case 'save': this.saveFile(false); break;
+            case 'save': if(ed.source.kind === 'db') this.saveToDb(false); else this.saveFile(false); break;
+            case 'openDb': if(this.discardChanges()) this.openFromDb(); break;
+            case 'saveDb': this.saveToDb(true); break;
+            case 'logout': this.client?.logout(); this.client = null; showStatus('Logged out of MuPIF DB'); break;
             case 'saveAs': this.saveFile(true); break;
             case 'undo': ed.undo(); break;
             case 'redo': ed.redo(); break;
@@ -214,6 +228,55 @@ export class App{
         downloadText(name, schemaFileText(ed.schema));
         ed.markSaved({kind: 'file', name, server: null});
         showStatus(`Saved ${name}`);
+    }
+
+    /** Open the schema of a MuPIF DB database (after logging in and choosing it). */
+    async openFromDb(){
+        const ed = this.editor;
+        const current = ed.source.kind === 'db' ? ed.source.name : null;
+        const choice = await chooseDatabase({client: this.client, title: 'Open from MuPIF DB', action: 'Open', allowNew: false, current});
+        if(!choice) return;
+        this.client = choice.client;
+        try{
+            const schema = Schema.fromJSON(await this.client.getSchema(choice.db));
+            this.openSchema(schema, {kind: 'db', name: choice.db, server: this.client.apiUrl});
+            this.dbState = storedState(ed.schema);
+            showStatus(`Opened the schema of ${choice.db}`);
+        }catch(err){
+            showStatus(`Cannot open ${choice.db}: ${err.message}`, {error: true});
+        }
+    }
+
+    /**
+     * Save the schema to a MuPIF DB database after the review (validation by MuPIF DB, changes and the stored
+     * entities they affect, changes made by others since it was opened).
+     *
+     * @param {boolean} choose - choose the database (Save to MuPIF DB…); otherwise the database it came from
+     */
+    async saveToDb(choose){
+        const ed = this.editor;
+        let db = ed.source.kind === 'db' ? ed.source.name : null;
+        if(choose || db === null || !this.client?.isLoggedIn() || this.client.apiUrl !== ed.source.server){
+            const choice = await chooseDatabase({client: this.client, title: 'Save to MuPIF DB', action: 'Review', allowNew: true, current: db});
+            if(!choice) return;
+            this.client = choice.client;
+            db = choice.db;
+        }
+        const server = this.client.apiUrl;
+        const sameSource = ed.source.kind === 'db' && ed.source.name === db && ed.source.server === server;
+        let review;
+        try{
+            review = await prepareSave(this.client, db, ed.schema, sameSource ? this.dbState : null);
+        }catch(err){
+            showStatus(`Cannot prepare saving to ${db}: ${err.message}`, {error: true});
+            return;
+        }
+        const doc = ed.schema.toJSON();
+        const saved = await reviewDialog(db, server, review, () => this.client.saveSchema(db, doc));
+        if(!saved) return;
+        ed.markSaved({kind: 'db', name: db, server});
+        this.dbState = storedState(ed.schema);
+        showStatus(`Saved the schema of ${db}`);
     }
 
     /** Show the source of the schema and whether it has unsaved changes; the hint for an empty canvas. */

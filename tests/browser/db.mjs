@@ -1,0 +1,116 @@
+/**
+ * Browser test of opening and saving schemas in MuPIF DB: real input in headless Chromium against a running
+ * MuPIF DB REST API.
+ *
+ * Needs (environment): ``CHROME`` (see cdp.mjs); ``API_URL`` (e.g. ``http://127.0.0.1:8005/api/``), ``API_USER``
+ * and ``API_PASSWORD`` of an administrator; ``EDM_DB``, an EDM database with the example schema
+ * ``examples/dms-schema.json`` and at least one stored BeamState whose beam has a length and a height (the
+ * entities of MuPIF DB's tests). The test changes the schema of that database. Run:
+ * ``npm run test:browser-db``.
+ */
+import assert from 'node:assert/strict';
+import {serve, launch, errorCheck, box, row, schema} from './cdp.mjs';
+
+const {API_URL, API_USER, API_PASSWORD, EDM_DB} = process.env;
+if(!API_URL || !API_USER || !API_PASSWORD || !EDM_DB){
+    console.error('Set API_URL, API_USER, API_PASSWORD and EDM_DB (see the header of this file).');
+    process.exit(2);
+}
+
+/** @returns {Promise<Object>} the schema stored in EDM_DB, read directly from the API */
+async function storedSchema(){
+    const login = await fetch(new URL('login', API_URL), {method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({username: API_USER, password: API_PASSWORD}).toString()});
+    const {access_token: token} = await login.json();
+    const r = await fetch(new URL(`EDM/${encodeURIComponent(EDM_DB)}/schema`, API_URL), {headers: {Authorization: `Bearer ${token}`}});
+    return r.json();
+}
+
+/** Type a text into a field (replacing its value). */
+async function type(page, selector, text){
+    await page.click(selector);
+    await page.eval(`document.querySelector(${JSON.stringify(selector)}).select()`);
+    await page.send('Input.insertText', {text});
+}
+
+const server = await serve();
+const base = `http://127.0.0.1:${server.address().port}/`;
+let failed = false;
+let browser = null;
+try{
+    browser = await launch();
+    const {page} = browser;
+    const checkErrors = errorCheck(page);
+    await page.send('Page.navigate', {url: `${base}index.html?api=${encodeURIComponent(API_URL)}`});
+    await page.until('!!globalThis.edmApp');
+
+    // log in and choose the database
+    await page.eval(`edmApp.run('openDb')`);
+    await page.until(`!!document.querySelector('.dialog input[name=username]')`);
+    assert.equal(await page.eval(`document.querySelector('.dialog input[name=api]').value`), API_URL);
+    await type(page, '.dialog input[name=username]', API_USER);
+    await type(page, '.dialog input[name=password]', 'wrong password');
+    await page.click('.dialog button[data-value=ok]');
+    await page.until(`document.querySelector('.dialog .dialog-error')?.textContent.includes('Incorrect')`);
+    await type(page, '.dialog input[name=password]', API_PASSWORD);
+    await page.click('.dialog button[data-value=ok]');
+    await page.until(`!!document.querySelector('.dialog select[name=database]')`);
+    assert.ok(await page.eval(`[...document.querySelectorAll('.dialog select[name=database] option')].some(o => o.value === ${JSON.stringify(EDM_DB)})`));
+    await page.eval(`document.querySelector('.dialog select[name=database]').value = ${JSON.stringify(EDM_DB)}`);
+    await page.click('.dialog button[data-value=ok]');
+    await page.until(`edmEditor.source.kind === 'db' && edmEditor.source.name === ${JSON.stringify(EDM_DB)} && !!document.querySelector('${box('Beam')}')`);
+    assert.equal(await page.eval(`'meta' in ${schema}.Beam`), false);
+    console.log('ok - logging in (a wrong password is reported) and opening a database');
+
+    // delete Beam.length (stored in entities), change the unit of Beam.height
+    const beamRows = await page.eval(`edmCanvas.graph.getCell('type:Beam').get('edmRows')`);
+    await page.click(row('Beam', beamRows.indexOf('length')));
+    await page.eval('document.activeElement.blur()');
+    await page.key('Delete', 'Delete', 46);
+    await page.until(`!('length' in ${schema}.Beam)`);
+    await page.click(row('Beam', (await page.eval(`edmCanvas.graph.getCell('type:Beam').get('edmRows')`)).indexOf('height')));
+    await page.until(`!!document.querySelector('[data-field="attr:Beam.height:unit"]')`);
+    await type(page, '[data-field="attr:Beam.height:unit"]', 'mm');
+    await page.key('Enter', 'Enter', 13);
+    await page.until(`${schema}.Beam.height.unit === 'mm'`);
+
+    // save: the review shows the affected stored entities
+    await page.eval('document.activeElement.blur()');
+    await page.key('s', 'KeyS', 83, 2);
+    await page.until(`!!document.querySelector('.review-table')`, 10000);
+    const rows = await page.eval(`[...document.querySelectorAll('.review-table tbody tr')].map(tr => ({cls: tr.className, cells: [...tr.cells].map(c => c.textContent)}))`);
+    const removed = rows.find(r => r.cells[1].startsWith('Beam.length'));
+    const changed = rows.find(r => r.cells[1].startsWith('Beam.height'));
+    assert.ok(removed && /danger/.test(removed.cls) && Number(removed.cells[2]) > 0, JSON.stringify(rows));
+    assert.ok(changed && changed.cells[1].includes('unit: m → mm') && /not converted/.test(changed.cells[3]), JSON.stringify(rows));
+    await page.shot('db-review');
+    await page.click('.dialog button[data-value=save]');
+    await page.until('!document.querySelector(".dialog") && !edmEditor.isDirty()', 10000);
+    const stored = await storedSchema();
+    assert.ok(!('length' in stored.Beam));
+    assert.equal(stored.Beam.height.unit, 'mm');
+    console.log('ok - saving shows the affected entities and replaces the stored schema');
+
+    // a unit MuPIF DB does not know: the dry run refuses the schema, nothing is saved
+    await type(page, '[data-field="attr:Beam.height:unit"]', 'parsecs per fortnight');
+    await page.key('Enter', 'Enter', 13);
+    await page.until(`${schema}.Beam.height.unit === 'parsecs per fortnight'`);
+    await page.eval('document.activeElement.blur()');
+    await page.key('s', 'KeyS', 83, 2);
+    await page.until(`document.querySelector('.dialog .dialog-error')?.textContent.includes('parsecs')`, 10000);
+    await page.shot('db-refused');
+    await page.click('.dialog button');
+    assert.equal((await storedSchema()).Beam.height.unit, 'mm');
+    console.log('ok - a unit unknown to MuPIF DB is refused before saving');
+
+    checkErrors();
+    console.log('all database checks passed');
+}catch(err){
+    failed = true;
+    console.error('not ok -', err.message);
+}finally{
+    browser?.close();
+    server.close();
+}
+process.exit(failed ? 1 : 0);
