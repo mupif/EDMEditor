@@ -71,6 +71,9 @@ export class App{
         // positions are remembered after every step (a move, an edit placing a type) and when the source changes
         editor.on('history', () => this.store.save(editor.source, editor.positions));
         editor.on('source', () => this.store.save(editor.source, editor.positions));
+        // which types are collapsed is remembered per source too
+        editor.on('view', () => this.store.saveCollapsed(editor.source, editor.collapsed));
+        editor.on('source', () => this.store.saveCollapsed(editor.source, editor.collapsed));
         document.addEventListener('keydown', evt => this.onKey(evt));
         window.addEventListener('beforeunload', evt => { if(editor.isDirty()){ evt.preventDefault(); evt.returnValue = ''; } });
         const area = document.getElementById('canvas-area');
@@ -114,6 +117,8 @@ export class App{
             {label: 'View', items: [
                 {id: 'fit', label: 'Fit to window'},
                 {id: 'arrange', label: 'Arrange all types'},
+                {id: 'collapseAll', label: 'Collapse all types'},
+                {id: 'expandAll', label: 'Expand all types'},
                 '-',
                 {id: 'sidebar', label: 'Sidebar', checked: () => this.panels.isOpen()},
                 {id: 'minimap', label: 'Minimap', checked: () => this.canvas.minimap.visible},
@@ -212,6 +217,8 @@ export class App{
             case 'delete': if(ed.selection) actions.deleteItem(ed, ed.selection.type, ed.selection.attribute, m => this.confirm(m)); break;
             case 'fit': this.canvas.zoom.fit(); break;
             case 'arrange': this.canvas.arrange(); break;
+            case 'collapseAll': ed.setCollapsed(ed.schema.typeNames(), true); break;
+            case 'expandAll': ed.setCollapsed(ed.schema.typeNames(), false); break;
             case 'minimap': this.canvas.minimap.setVisible(!this.canvas.minimap.visible); break;
             case 'sidebar': this.panels.toggle(); break;
             case 'theme:light': case 'theme:dark': case 'theme:system': this.theme.setPreference(id.split(':')[1]); break;
@@ -250,7 +257,7 @@ export class App{
      * @param {import('./EdmEditor.js').Source} source
      */
     openSchema(schema, source){
-        this.editor.open(schema, source, this.store.load(source));
+        this.editor.open(schema, source, this.store.load(source), this.store.loadCollapsed(source));
     }
 
     /**

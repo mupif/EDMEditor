@@ -107,7 +107,9 @@ export function setLinkTarget(editor, type, name, target){
 export function rename(editor, type, attribute, newName){
     if(attribute === null){
         const position = editor.positions.get(type);
+        const collapsed = editor.collapsed.has(type);
         editor.edit(s => s.renameType(type, newName));
+        if(collapsed && type !== newName) editor.setCollapsed([newName], true);
         if(position && type !== newName){
             editor.positions.set(newName, position);
             editor.history.amend();

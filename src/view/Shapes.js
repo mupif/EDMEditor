@@ -169,17 +169,19 @@ export function linkPortId(attribute){
  * @param {?string} [marks.dataWarning] - problem of the stored data of the type (data check): red header with ⚠
  * @param {?number} [marks.count] - number of stored entities (data check or count): a badge in the header
  * @param {boolean} [marks.inspected] - an entity of this type is open in the data inspection: dashed outline
+ * @param {boolean} [marks.collapsed] - the type is collapsed (the toggle shows ▸ instead of ▾)
  * @returns {joint.dia.Element}
  */
 export function createTypeCell(type, rows, position, size, marks = {}){
     const {selectedAttribute = null, selected = false, errorAttributes = new Set(), error = false, dataWarning = null,
-        count = null, inspected = false} = marks;
+        count = null, inspected = false, collapsed = false} = marks;
     const markup = [
         {tagName: 'rect', selector: 'inspectOutline'},
         {tagName: 'rect', selector: 'body'},
         {tagName: 'rect', selector: 'header'},
         {tagName: 'rect', selector: 'headerBase'},
         {tagName: 'text', selector: 'title'},
+        {tagName: 'text', selector: 'toggle', children: [{tagName: 'title', selector: 'toggleTitle'}]},
     ];
     const headerFill = dataWarning ? COLORS.dataWarning : COLORS.header;
     // the colors of the theme are given to every cell (the defaults of the shape are those of the light theme)
@@ -189,7 +191,11 @@ export function createTypeCell(type, rows, position, size, marks = {}){
             filter: {name: 'dropShadow', args: {dx: 0, dy: 1, blur: 3, color: '#000000', opacity: COLORS.shadow}}},
         header: {fill: headerFill},
         headerBase: {fill: headerFill},
-        title: {text: dataWarning ? `${type} ⚠` : type, fill: COLORS.headerText},
+        title: {x: BOX.PAD + BOX.TOGGLE_W, text: dataWarning ? `${type} ⚠` : type, fill: COLORS.headerText},
+        // ▾ expanded, ▸ collapsed (only the links and a summary of the values are shown)
+        toggle: {x: BOX.PAD - 2, y: BOX.HEADER_H / 2, text: collapsed ? '▸' : '▾', textVerticalAnchor: 'middle', fontSize: 11,
+            fontFamily: FONT_FAMILY, fill: COLORS.headerText, cursor: 'pointer'},
+        toggleTitle: {text: collapsed ? 'Expand: show all attributes' : 'Collapse: show only the links'},
         // outline around the box of the type of the entity open in the data inspection
         inspectOutline: {x: -5, y: -5, width: size.w + 10, height: size.h + 10, rx: 9, ry: 9, fill: 'none',
             stroke: COLORS.inspected, strokeWidth: 2.5, strokeDasharray: '6 3', display: inspected ? null : 'none', pointerEvents: 'none'},
@@ -206,11 +212,13 @@ export function createTypeCell(type, rows, position, size, marks = {}){
     }
     rows.forEach((row, i) => {
         markup.push({tagName: 'rect', selector: `rowBg${i}`}, {tagName: 'text', selector: `rowText${i}`});
-        const fill = row.name === selectedAttribute ? COLORS.selectedRow : (errorAttributes.has(row.name) ? COLORS.errorRow : 'transparent');
+        // the summary row of a collapsed type stands for its values: an error in one of them shows on it
+        const hasError = row.summary ? row.hidden.some(a => errorAttributes.has(a)) : errorAttributes.has(row.name);
+        const fill = row.name !== null && row.name === selectedAttribute ? COLORS.selectedRow : (hasError ? COLORS.errorRow : 'transparent');
         attrs[`rowBg${i}`] = {x: 1, y: BOX.HEADER_H + i * BOX.ROW_H, width: size.w - 2, height: BOX.ROW_H, fill, cursor: 'pointer'};
         attrs[`rowText${i}`] = {x: BOX.PAD, y: rowCenter(i), text: row.text, textVerticalAnchor: 'middle', fontSize: BOX.FONT,
-            fontFamily: FONT_FAMILY, fill: errorAttributes.has(row.name) ? COLORS.error : (row.link ? COLORS.linkRow : COLORS.text),
-            pointerEvents: 'none'};
+            fontFamily: FONT_FAMILY, fill: hasError ? COLORS.error : (row.link ? COLORS.linkRow : (row.summary ? COLORS.muted : COLORS.text)),
+            fontStyle: row.summary ? 'italic' : 'normal', pointerEvents: 'none'};
     });
     const ports = [
         {id: 'head', group: 'head', args: {x: 0, y: BOX.HEADER_H / 2}, attrs: {portBody: {fill: COLORS.stroke, stroke: COLORS.portStroke}}},
@@ -229,6 +237,7 @@ export function createTypeCell(type, rows, position, size, marks = {}){
         ports: {items: ports},
         edmType: type,
         edmRows: rows.map(r => r.name),
+        edmSummaryRow: rows.findIndex(r => r.summary),
     });
 }
 

@@ -37,6 +37,26 @@ try{
     checkErrors();
     console.log('ok - the example is shown');
 
+    // collapsing a type: its links and a summary row stay, the edges keep their rows; the summary expands it
+    const edges = () => page.eval('edmCanvas.graph.getLinks().length');
+    const nEdges = await edges();
+    await page.click(`${box('Segment')} [joint-selector="toggle"]`);
+    await page.until(`edmEditor.collapsed.has('Segment')`);
+    assert.deepEqual(await page.eval(`edmCanvas.graph.getCell('type:Segment').get('edmRows')`), ['crossSection', 'material', null]);
+    assert.equal(await page.eval(`edmCanvas.graph.getCell('type:Segment').attr('rowText2/text')`), '… 2 values');
+    assert.equal(await edges(), nEdges);
+    await page.click(row('Segment', 2));
+    await page.until(`!edmEditor.collapsed.has('Segment')`);
+    assert.equal(await page.eval(`edmCanvas.graph.getCell('type:Segment').get('edmRows').length`), 4);
+    // a hidden value chosen in the inspector expands the type
+    await page.click(`${box('Segment')} [joint-selector="toggle"]`);
+    await page.click(`${box('Segment')} [joint-selector="title"]`);
+    await page.until(`!!document.querySelector('.insp-attrs')`);
+    await page.eval(`[...document.querySelectorAll('.insp-attrs a')].find(a => a.textContent.startsWith('length')).click()`);
+    await page.until(`!edmEditor.collapsed.has('Segment') && edmEditor.selection?.attribute === 'length'`);
+    await page.eval('edmEditor.select(null)');
+    console.log('ok - collapsing a type keeps its links; the summary row or selecting a value expands it');
+
     // a link from the "+" of Segment onto Material: a new link attribute, selected
     await page.drag(port('Segment', 'add'), `${box('Material')} [joint-selector="header"]`);
     await page.until(`'material2' in ${schema}.Segment`);

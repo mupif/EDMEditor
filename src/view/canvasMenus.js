@@ -26,8 +26,10 @@ export function canvasMenuItems(editor, type, attribute, point, confirm){
             {label: `Delete ${attribute}`, action: () => actions.deleteItem(editor, type, attribute, confirm), danger: true, separator: true},
         ];
     }
+    const collapsed = editor.collapsed.has(type);
     return [
         {label: `Edit ${type}`, action: () => editor.select({type, attribute: null})},
+        {label: collapsed ? 'Expand (show all attributes)' : 'Collapse (show only the links)', action: () => editor.toggleCollapsed(type)},
         {label: 'Add value attribute', action: () => actions.addValueAttribute(editor, type), separator: true},
         {label: `Add link to ${type} itself`, action: () => actions.addLink(editor, type, type)},
         {label: `Delete ${type}`, action: () => actions.deleteItem(editor, type, null, confirm), danger: true, separator: true},

@@ -11,7 +11,9 @@
  * View -> model
  * -------------
  * - clicking a row selects the attribute, clicking the header or the body of a box selects the type, clicking an
- *   edge selects its link attribute, clicking the blank canvas clears the selection;
+ *   edge selects its link attribute, clicking the blank canvas clears the selection; the ▾/▸ toggle of the header
+ *   collapses or expands a type (a collapsed type shows its links and a summary row of its values, which expands it
+ *   when clicked);
  * - dropping a dragged box stores its position (``EdmEditor.setPosition``, an undo step);
  * - the zoom, pan and fit are in ``ZoomPan.js``.
  *
@@ -26,6 +28,15 @@ import {defineShapes, createTypeCell, createLinkCell, measureText, COLORS, setCa
 import {CanvasZoomPan} from './ZoomPan.js';
 import {CanvasMinimap} from './Minimap.js';
 import {validateSchema} from '../model/validate.js';
+
+/**
+ * @param {Event} evt - a pointer event on a cell
+ * @returns {string} the ``joint-selector`` of the clicked part of the cell (texts are rendered in ``<tspan>``
+ *     children, which have none: the nearest ancestor with one counts)
+ */
+function selectorOf(evt){
+    return evt.target?.closest?.('[joint-selector]')?.getAttribute('joint-selector') ?? '';
+}
 
 export class CanvasView{
     /**
@@ -94,6 +105,7 @@ export class CanvasView{
 
         editor.on('change', opts => this.render({fit: !!opts?.fit}));
         editor.on('selection', () => this.render());
+        editor.on('view', () => this.render());
     }
 
     /**
@@ -104,13 +116,13 @@ export class CanvasView{
     measure(){
         const rows = new Map(), sizes = new Map();
         for(const type of this.editor.schema.typeNames()){
-            const r = describeType(this.editor.schema, type);
+            const r = describeType(this.editor.schema, type, {collapsed: this.editor.collapsed.has(type)});
             rows.set(type, r);
             const size = measureType(type, r, measureText);
             // room for the count badge right of the type name
             const count = this.dataCounts.get(type);
             if(count !== undefined){
-                const need = BOX.PAD + measureText(type + ' ⚠', BOX.TITLE_FONT, true) + 8 + badgeWidth(count) + BADGE.RIGHT;
+                const need = BOX.PAD + BOX.TOGGLE_W + measureText(type + ' ⚠', BOX.TITLE_FONT, true) + 8 + badgeWidth(count) + BADGE.RIGHT;
                 size.w = Math.max(size.w, Math.ceil(need / BOX.GRID) * BOX.GRID);
             }
             sizes.set(type, size);
@@ -147,6 +159,7 @@ export class CanvasView{
                 dataWarning: this.dataMarks.get(type) ?? null,
                 count: this.dataCounts.get(type) ?? null,
                 inspected: this.inspectedType === type,
+                collapsed: this.editor.collapsed.has(type),
             }));
         }
         for(const type of schema.typeNames())
@@ -165,7 +178,7 @@ export class CanvasView{
      * @returns {?string} attribute name, or null for the header or body
      */
     rowOfEvent(view, evt){
-        const selector = evt.target?.getAttribute?.('joint-selector') ?? '';
+        const selector = selectorOf(evt);
         const m = /^row(?:Bg|Text)(\d+)$/.exec(selector);
         return m ? view.model.get('edmRows')[Number(m[1])] ?? null : null;
     }
@@ -175,7 +188,15 @@ export class CanvasView{
      * @param {Event} evt
      */
     onElementClick(view, evt){
-        this.editor.select({type: view.model.get('edmType'), attribute: this.rowOfEvent(view, evt)});
+        const type = view.model.get('edmType');
+        const selector = selectorOf(evt);
+        const summary = view.model.get('edmSummaryRow');
+        // the toggle in the header collapses or expands the type; the summary row of a collapsed type expands it
+        if(selector === 'toggle' || (summary >= 0 && (selector === `rowBg${summary}` || selector === `rowText${summary}`))){
+            this.editor.toggleCollapsed(type);
+            return;
+        }
+        this.editor.select({type, attribute: this.rowOfEvent(view, evt)});
     }
 
     /** @param {joint.dia.ElementView} view - box dropped after a drag (or clicked) */

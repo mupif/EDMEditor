@@ -46,6 +46,11 @@ link row to the linked type; a crow's foot marks a list of links.
   and down. Every edit can be undone (Ctrl+Z) and redone (Ctrl+Y).
 - **Arrange**: drag boxes by their header; *View › Arrange all types* lays the schema out anew. Positions are
   remembered by the browser for each file or database (a schema has no place for them).
+- **Collapse** a type with many attributes: the ▾ in its header (or its context menu) shows only its links and a
+  summary row of its values (*… 23 values*); click the ▸ or the summary row to expand it again, *View › Collapse /
+  Expand all types* for all. The edges keep their rows; an error in a hidden value marks the summary row red, and
+  selecting a hidden value (e.g. in the inspector) expands the type. Types with more than 12 values start collapsed
+  the first time a schema is shown; which types are collapsed is remembered with the positions.
 - **Navigate**: the mouse wheel zooms, dragging the blank canvas pans, *Fit* shows the whole schema; the
   **minimap** in the bottom-right corner shows an overview (click or drag in it to move the view; *View › Minimap*
   hides it).
@@ -57,6 +62,8 @@ link row to the linked type; a crow's foot marks a list of links.
 ![Editing an attribute in the inspector](docs/screenshots/edit-attribute.png)
 
 ![The dark theme, with the minimap](docs/screenshots/dark-theme.png)
+
+![Collapsed types: links and a summary of the values](docs/screenshots/collapsed-types.png)
 
 ### Files
 
@@ -128,7 +135,8 @@ editor (`GET /api/EDM/`, schema validation with `dry_run`, `schema/usage`; MuPIF
 - `examples/` — example schemas;
 - `tests/` — unit tests (`tests/*.test.js`): `npm test` (or `node --test`), Node 20 or newer, no dependencies.
 - `tests/browser/smoke.mjs` — a browser test with real mouse and keyboard input (adding and re-targeting links
-  by dragging, the inspector, context menus, Delete, undo, files, the theme, the minimap and the sidebar): `CHROME=/path/to/chrome npm run test:browser`, with
+  by dragging, collapsing types, the inspector, context menus, Delete, undo, files, the theme, the minimap and the
+  sidebar): `CHROME=/path/to/chrome npm run test:browser`, with
   any Chromium-based browser (e.g. `chrome-headless-shell`) and Node 22 or newer; `SCREENSHOT_DIR=dir` saves
   screenshots of the steps.
 - `tests/browser/db.mjs` — opening and saving a schema in a running MuPIF DB (log in, choose the database, the

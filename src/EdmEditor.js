@@ -13,12 +13,16 @@
  * - The **source** says where the schema came from (a file name, or a MuPIF DB database) and whether it has
  *   unsaved changes (``dirty``, compared with the document when it was opened or saved).
  *
+ * - The **collapsed** types show only their links and a summary of their values on the canvas: view state, not part
+ *   of the document nor of the history (remembered per source by the application).
+ *
  * Events (``on(name, listener)``): ``change`` (document changed: re-render), ``selection``, ``history`` (undo/redo
- * availability), ``source`` (opened or saved).
+ * availability), ``source`` (opened or saved), ``view`` (types collapsed or expanded: re-render).
  */
 import {Schema} from './model/Schema.js';
 import {History} from './model/History.js';
 import {layoutTypes} from './view/Layout.js';
+import {valueCount, AUTO_COLLAPSE_VALUES} from './view/describe.js';
 
 /**
  * @typedef {Object} Selection
@@ -46,6 +50,8 @@ export class EdmEditor{
         this.positions = new Map();
         /** @type {?Selection} */
         this.selection = null;
+        /** Collapsed types (view state). @type {Set<string>} */
+        this.collapsed = new Set();
         /** @type {Source} */
         this.source = {kind: 'new', name: 'untitled', server: null};
         /** Snapshot of the document when it was opened or saved (for ``dirty``). @type {string} */
@@ -114,11 +120,15 @@ export class EdmEditor{
      * @param {Schema} schema
      * @param {Source} source
      * @param {Map<string, {x: number, y: number}>} [positions] - known positions (e.g. remembered by the browser)
+     * @param {?Set<string>} [collapsed] - collapsed types (remembered); null: collapse the types with more than
+     *     AUTO_COLLAPSE_VALUES value attributes
      */
-    open(schema, source, positions = new Map()){
+    open(schema, source, positions = new Map(), collapsed = null){
         this.schema = schema;
         this.source = source;
         this.positions = new Map([...positions].filter(([t]) => schema.types.has(t)));
+        this.collapsed = collapsed !== null ? new Set([...collapsed].filter(t => schema.types.has(t))) :
+            new Set(schema.typeNames().filter(t => valueCount(schema, t) > AUTO_COLLAPSE_VALUES));
         this.selection = null;
         this.savedState = this.schemaState();
         this.history.reset();
@@ -144,6 +154,7 @@ export class EdmEditor{
     changed(){
         // positions of types which no longer exist are dropped (renames are handled by renameType)
         for(const t of [...this.positions.keys()]) if(!this.schema.types.has(t)) this.positions.delete(t);
+        for(const t of [...this.collapsed]) if(!this.schema.types.has(t)) this.collapsed.delete(t);
         if(this.selection && !this.selectionExists(this.selection)) this.select(null);
         this.history.record();
         this.emit('change');
@@ -194,6 +205,30 @@ export class EdmEditor{
         this.history.record();
     }
 
+    // --- collapsed types (view state) ----------------------------------------------------------------------
+
+    /**
+     * Collapse or expand types.
+     *
+     * @param {string[]} types
+     * @param {boolean} collapsed
+     */
+    setCollapsed(types, collapsed){
+        let changed = false;
+        for(const t of types){
+            if(!this.schema.types.has(t) || this.collapsed.has(t) === collapsed) continue;
+            if(collapsed) this.collapsed.add(t);
+            else this.collapsed.delete(t);
+            changed = true;
+        }
+        if(changed) this.emit('view');
+    }
+
+    /** @param {string} type - collapse it if expanded, expand it if collapsed */
+    toggleCollapsed(type){
+        this.setCollapsed([type], !this.collapsed.has(type));
+    }
+
     // --- selection -------------------------------------------------------------------------------------------
 
     /**
@@ -209,6 +244,9 @@ export class EdmEditor{
      * @param {?Selection} sel - type and attribute, or null for nothing
      */
     select(sel){
+        // a value attribute of a collapsed type is not on the canvas: expand the type to show it
+        if(sel?.attribute != null && this.collapsed.has(sel.type) && this.schema.types.get(sel.type)?.get(sel.attribute)?.isLink() === false)
+            this.setCollapsed([sel.type], false);
         const same = JSON.stringify(sel) === JSON.stringify(this.selection);
         this.selection = sel;
         if(!same) this.emit('selection');
