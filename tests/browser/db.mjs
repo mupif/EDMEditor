@@ -6,7 +6,8 @@
  * and ``API_PASSWORD`` of an administrator; ``EDM_DB``, an EDM database with the example schema
  * ``examples/dms-schema.json`` and at least one stored BeamState whose beam has a length and a height (the
  * entities of MuPIF DB's tests), with a CrossSectionState storing a bendingMoment and a CTScan storing an attribute
- * ``stray`` the schema does not have. The test changes the schema of that database. Run:
+ * ``stray`` the schema does not have. With ``DT_EXPLORER_SERVED`` set, the server must also serve DT Explorer
+ * (``DT_EXPLORER_PATH``), which the link of the Data panel opens. The test changes the schema of that database. Run:
  * ``npm run test:browser-db``.
  */
 import assert from 'node:assert/strict';
@@ -85,6 +86,14 @@ try{
     const outlined = type => page.eval(`edmCanvas.inspectedType === ${JSON.stringify(type)} &&
         edmCanvas.graph.getCell('type:${type}').attr('inspectOutline/display') !== 'none'`);
     assert.ok(await outlined('BeamState'), 'the type of the open entity is outlined');
+    // the link to DT Explorer, served by MuPIF DB next to the API (when installed: DT_EXPLORER_PATH)
+    const explorer = await page.eval(`[...document.querySelectorAll('#data-pane a')].find(a => a.textContent === 'Open in DT Explorer')?.href`);
+    const stateId = await page.eval(`document.querySelector('#data-pane h3').textContent.split(' ').pop()`);
+    assert.equal(explorer, new URL(`../dt_explorer/?db=${encodeURIComponent(EDM_DB)}&type=BeamState&id=${stateId}`, API_URL).toString());
+    if(process.env.DT_EXPLORER_SERVED){
+        const r = await fetch(explorer);
+        assert.ok(r.ok && (await r.text()).includes('DT Explorer'), `DT Explorer not served at ${explorer}`);
+    }
     const stateRows = await page.eval(`Object.fromEntries([...document.querySelectorAll('#data-pane .data-table.entity tr')].map(tr => [tr.cells[0].textContent, tr.cells[1].textContent]))`);
     assert.match(stateRows.beam, /^Beam …/);
     assert.match(stateRows.csState, /CrossSectionState …/);

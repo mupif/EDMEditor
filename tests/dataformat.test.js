@@ -4,7 +4,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Schema} from '../src/model/Schema.js';
-import {describeEntity, formatValue, cut, shortId, visualizerUrl, parseFilter, MAX_TEXT} from '../src/data/format.js';
+import {describeEntity, formatValue, cut, shortId, explorerUrl, parseFilter, MAX_TEXT} from '../src/data/format.js';
 import {readJSON} from './helpers.js';
 
 const schema = Schema.fromJSON(readJSON('examples/dms-schema.json'));
@@ -50,7 +50,9 @@ test('an entity: values, links (single and lists), missing and unknown attribute
 test('ids, visualizer links, filters', () => {
     assert.equal(shortId('6b241e7928eb8e25645e8e56'), '…645e8e56');
     assert.equal(shortId('abc'), 'abc');
-    assert.equal(visualizerUrl('https://test.mupif.org/api/', 'dms 1', 'Beam', 'x'), 'https://test.mupif.org/edm_visualizer/?db=dms+1&type=Beam&id=x');
+    assert.equal(explorerUrl('https://test.mupif.org/api/', 'dms 1', 'Beam', 'x'), 'https://test.mupif.org/dt_explorer/?db=dms+1&type=Beam&id=x');
+    // behind a proxy serving MuPIF DB under a prefix (demo_infrastructure: /api/ → the API server's root)
+    assert.equal(explorerUrl('http://h/api/api/', 'd', 'T', 'i'), 'http://h/api/dt_explorer/?db=d&type=T&id=i');
     assert.deepEqual(parseFilter(''), {});
     assert.deepEqual(parseFilter('{"meta.execution": "E1"}'), {'meta.execution': 'E1'});
     assert.throws(() => parseFilter('{meta: 1}'), /not valid JSON/);

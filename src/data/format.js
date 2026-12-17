@@ -110,8 +110,9 @@ export function shortId(id){
 }
 
 /**
- * URL of DT Visualizer showing an entity: the page MuPIF DB serves under ``/edm_visualizer/``, next to ``/api/``
- * (from the DTVisualizer repository, formerly EDMVisualizer; its pages take the parameters ``db``, ``type``, ``id``).
+ * URL of DT Explorer showing an entity: MuPIF DB serves it under ``/dt_explorer/``, next to ``/api/`` (the
+ * ``DTExplorer/`` directory of the DTVisualizer repository, ``DT_EXPLORER_PATH`` of the API). Relative to the API
+ * URL, so it holds behind a proxy serving MuPIF DB under a prefix (``/api/api/`` → ``/api/dt_explorer/``).
  *
  * @param {string} apiUrl - e.g. ``https://server/api/``
  * @param {string} db
@@ -119,8 +120,8 @@ export function shortId(id){
  * @param {string} id
  * @returns {string}
  */
-export function visualizerUrl(apiUrl, db, type, id){
-    const url = new URL('../edm_visualizer/', apiUrl);
+export function explorerUrl(apiUrl, db, type, id){
+    const url = new URL('../dt_explorer/', apiUrl);
     url.search = new URLSearchParams({db, type, id}).toString();
     return url.toString();
 }
